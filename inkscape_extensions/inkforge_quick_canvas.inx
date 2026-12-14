@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Generate Cepat ke Kanvas</name>
+  <id>org.inkforge.studio.quickcanvas</id>
+  <param name="concept" type="optiongroup" appearance="combo" gui-text="Konsep Vektor:">
+    <option value="random">Acak dari 128+ Konsep</option>
+    <option value="p1_ab_01">Abstrak: Reaction-Diffusion Marmer</option>
+    <option value="p1_ab_02">Abstrak: Wave Mesh Sutra Bezier</option>
+    <option value="p1_ab_03">Abstrak: 3D Papercut Berlapis</option>
+    <option value="p1_bo_01">Botani: L-System Bercabang</option>
+    <option value="p1_bo_06">Botani: Karangan Bunga Wreath</option>
+    <option value="p1_mg_02">Ornamen: Guilloche Roset</option>
+    <option value="p1_mg_03">Ornamen: Mandala Simetri</option>
+    <option value="p1_ar_01">Arsitektur: Bauhaus Split-Grammar</option>
+    <option value="p1_ar_02">Arsitektur: Lengkungan Archway</option>
+    <option value="p1_tc_01">Teknologi: Peta Kontur Topografi</option>
+    <option value="p1_tc_02">Teknologi: Radar Sci-Fi HUD</option>
+    <option value="p1_pr_01">Presentasi: Pita Diagonal Korporat</option>
+    <option value="p2_in_01">Template: Infografis Timeline</option>
+    <option value="p2_ce_01">Template: Sertifikat Guilloche</option>
+    <option value="p2_mk_01">Template: Poster Swiss Grid</option>
+    <option value="p3_gc_01">Seamless: Art Deco Kipas</option>
+    <option value="p3_tx_06">Seamless: Batik Geometris</option>
+    <option value="p3_om_01">Seamless: Terrazzo Poisson-Disk</option>
+  </param>
+  <param name="style" type="optiongroup" appearance="combo" gui-text="Mesin Gaya (Stylizer):">
+    <option value="editorial_flat">Editorial Flat &amp; Two-Tone</option>
+    <option value="papercut_3d">3D Layered Papercut</option>
+    <option value="woodcut_engraving">Woodcut / Ink Engraving</option>
+    <option value="risograph_halftone">Risograph / Halftone Editorial</option>
+    <option value="luxury_gold_foil">Luxury Gold Foil &amp; Line-Art</option>
+  </param>
+  <param name="palette_family" type="optiongroup" appearance="combo" gui-text="Keluarga Palet OKLCH:">
+    <option value="All">Semua Keluarga (Acak)</option>
+    <option value="Luxury">Luxury</option>
+    <option value="Corporate">Corporate</option>
+    <option value="Botanical">Botanical</option>
+    <option value="Bauhaus">Bauhaus</option>
+    <option value="Tech">Tech</option>
+    <option value="Heritage">Heritage</option>
+    <option value="Modern">Modern</option>
+  </param>
+  <param name="ratio" type="optiongroup" appearance="combo" gui-text="Rasio Aspek:">
+    <option value="16:9">16:9 (Landscape)</option>
+    <option value="3:2">3:2 (Classic)</option>
+    <option value="1:1">1:1 (Square / Pattern)</option>
+    <option value="9:16">9:16 (Story / Vertical)</option>
+    <option value="2:3">2:3 (Poster / Portrait)</option>
+  </param>
+  <param name="drop_layout" type="optiongroup" appearance="combo" gui-text="Drop Layout (Pattern Seamless):">
+    <option value="Full-Drop">Full-Drop</option>
+    <option value="Half-Drop">Half-Drop</option>
+    <option value="Half-Brick">Half-Brick</option>
+    <option value="Hexagonal/Diamond">Hexagonal/Diamond</option>
+    <option value="Mirror/Kaleidoscope">Mirror/Kaleidoscope</option>
+  </param>
+  <param name="presentation" type="bool" gui-text="Aktifkan Mode Presentasi (Copy-Space 65-75%)">false</param>
+  <param name="text_mode" type="optiongroup" appearance="combo" gui-text="Mode Teks Template:">
+    <option value="blank">Mode Blank / Dummy Bars (0 Huruf)</option>
+    <option value="outlined">Mode Placeholder Outlined (Kurva Path)</option>
+  </param>
+  <effect needs-live-preview="false">
+    <object-type>all</object-type>
+    <effects-menu>
+      <submenu name="InkForge Studio"/>
+    </effects-menu>
+  </effect>
+  <script>
+    <command location="inx" interpreter="python">inkforge_quick_canvas.py</command>
+  </script>
+</inkscape-extension>

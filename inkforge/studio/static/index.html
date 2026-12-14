@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InkForge Studio — Pabrik Vektor Prosedural Lokal</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">IF</div>
+      <div>
+        <h1>InkForge Studio</h1>
+        <span class="badge-sub">100% Lokal &bull; 100% Offline &bull; 0% AI &bull; <span id="concept-count-badge">128</span> Konsep</span>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="studio">Galeri &amp; Pabrik Batch</button>
+      <button class="tab-btn" data-tab="registry">Registry SQLite &amp; Self-Test</button>
+    </nav>
+    <div class="topbar-actions">
+      <label class="toggle-chip" title="Tampilkan zona aman copy-space 65-75%">
+        <input type="checkbox" id="toggle-copyspace-overlay" />
+        <span>Overlay Copy-Space</span>
+      </label>
+      <button id="theme-toggle" class="btn btn-ghost" title="Ganti Mode Terang / Gelap">Mode Terang</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- SIDEBAR KONTROL -->
+    <aside class="sidebar">
+      <div class="panel-section">
+        <h3>1. Katalog Bentuk &amp; Fusion</h3>
+        <label class="field">
+          <span>Mode Pemilihan</span>
+          <select id="sel-mode">
+            <option value="round_robin" selected>Campur Merata Anti-Similars (Round-Robin)</option>
+            <option value="pillar">Berdasarkan Pilar</option>
+            <option value="category">Berdasarkan Kategori</option>
+            <option value="concept">Pilih Sub-Konsep Spesifik</option>
+            <option value="fusion">Cross-Category Fusion (32 Resep)</option>
+          </select>
+        </label>
+
+        <label class="field hidden" id="wrap-pillar">
+          <span>Pilar</span>
+          <select id="sel-pillar"></select>
+        </label>
+
+        <label class="field hidden" id="wrap-category">
+          <span>Kategori</span>
+          <select id="sel-category"></select>
+        </label>
+
+        <label class="field hidden" id="wrap-concept">
+          <span>Sub-Konsep</span>
+          <select id="sel-concept"></select>
+        </label>
+
+        <label class="field hidden" id="wrap-fusion">
+          <span>Resep Fusion</span>
+          <select id="sel-fusion"></select>
+        </label>
+      </div>
+
+      <div class="panel-section">
+        <h3>2. Mesin Gaya &amp; Warna (OKLCH)</h3>
+        <label class="field">
+          <span>Stylizer</span>
+          <select id="sel-style">
+            <option value="random">Acak Merata (5 Stylizer)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Keluarga Palet Editorial</span>
+          <select id="sel-pal-family"></select>
+        </label>
+
+        <label class="field">
+          <span>Palet Spesifik (Opsional)</span>
+          <select id="sel-pal-name">
+            <option value="">Otomatis dari Keluarga (Acak)</option>
+          </select>
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="chk-harmonic" />
+          <span>Variasi Harmonis OKLCH (60-30-10)</span>
+        </label>
+      </div>
+
+      <div class="panel-section">
+        <h3>3. Profil Agensi, Rasio &amp; Tata Letak</h3>
+        <label class="field">
+          <span>Profil Agensi Microstock</span>
+          <select id="sel-profile"></select>
+        </label>
+        <p class="hint" id="profile-desc"></p>
+
+        <div class="two-col">
+          <label class="field">
+            <span>Rasio Aspek</span>
+            <select id="sel-ratio"></select>
+          </label>
+          <label class="field">
+            <span>Sistem Drop Seamless</span>
+            <select id="sel-drop">
+              <option value="random">Acak 5 Sistem</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="chk-presentation" />
+          <span>Mode Presentasi (Copy-Space 65–75%)</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="chk-slideset" />
+          <span>Export Slide Set Seragam (4 Slide)</span>
+        </label>
+
+        <label class="field">
+          <span>Mode Teks Template (Pilar 2)</span>
+          <select id="sel-textmode">
+            <option value="blank" selected>Mode Blank / Dummy Bars (0 Huruf)</option>
+            <option value="outlined">Mode Placeholder Outlined (Kurva Path)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="panel-section">
+        <h3>4. Produksi Batch &amp; Kinerja CPU</h3>
+        <div class="two-col">
+          <label class="field">
+            <span>Ukuran Batch</span>
+            <select id="sel-batchsize"></select>
+          </label>
+          <label class="field">
+            <span>Mode Gradasi EPS</span>
+            <select id="sel-gradmode">
+              <option value="level3" selected>PS Level 3 (shfill)</option>
+              <option value="level2">PS Level 2 / EPS 10</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Mode Kinerja CPU Laptop</span>
+          <select id="sel-cpumode">
+            <option value="eco" selected>Mode Hemat (Adem, 1–2 Core + Jeda)</option>
+            <option value="fast">Mode Cepat (50–75% Core)</option>
+          </select>
+        </label>
+
+        <div class="format-checks">
+          <label><input type="checkbox" id="fmt-svg" checked /> SVG</label>
+          <label><input type="checkbox" id="fmt-eps" checked /> EPS</label>
+          <label><input type="checkbox" id="fmt-jpg" checked /> JPG</label>
+          <label><input type="checkbox" id="fmt-zip" /> ZIP</label>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="chk-expand-strokes" />
+          <span>Expand Stroke ke Poligon Tertutup (Shapely)</span>
+        </label>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btn-gen-preview" class="btn btn-primary btn-full">Buat Pratinjau Galeri (8 Desain)</button>
+        <button id="btn-export-batch" class="btn btn-accent btn-full">Ekspor Batch Massal</button>
+      </div>
+    </aside>
+
+    <!-- WORKSPACE UTAMA -->
+    <section class="workspace">
+      <!-- TAB 1: STUDIO GALERI -->
+      <div id="tab-studio" class="tab-panel active">
+        <div class="batch-bar hidden" id="batch-bar">
+          <div class="batch-info">
+            <strong id="batch-title">Ekspor Batch Berjalan...</strong>
+            <span id="batch-sub">0 / 0</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="batch-progress"></div>
+          </div>
+          <div class="batch-controls">
+            <button id="btn-pause" class="btn btn-sm">Pause</button>
+            <button id="btn-resume" class="btn btn-sm hidden">Resume</button>
+            <button id="btn-cancel" class="btn btn-sm btn-danger">Batal</button>
+          </div>
+        </div>
+
+        <div class="workspace-header">
+          <div>
+            <h2>Galeri Pra-Kurasi Cepat</h2>
+            <p class="muted">Periksa kualitas visual, uji seamless 2x2/3x3, blokir permanen desain kurang cocok, atau buka langsung di Inkscape.</p>
+          </div>
+          <div class="workspace-actions">
+            <button id="btn-export-curated" class="btn btn-primary">Ekspor Galeri Terkurasi Ini</button>
+          </div>
+        </div>
+
+        <div id="gallery-grid" class="gallery-grid">
+          <div class="empty-state">
+            <h3>Siap Memproduksi Vektor Prosedural</h3>
+            <p>Klik <strong>Buat Pratinjau Galeri</strong> di panel kiri untuk merender pratinjau instan, atau langsung klik <strong>Ekspor Batch Massal</strong>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: REGISTRY & SELF-TEST -->
+      <div id="tab-registry" class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Terkunci (Anti-Duplikat)</span>
+            <strong id="st-total">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Status EXPORTED</span>
+            <strong id="st-exported" class="text-ok">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Status BANNED (Diblokir)</span>
+            <strong id="st-banned" class="text-warn">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Ukuran Database SQLite</span>
+            <strong id="st-size">0 KB</strong>
+          </div>
+        </div>
+
+        <div class="registry-tools">
+          <div class="tool-card">
+            <h3>Pulihkan dari Arsip ID (Manual)</h3>
+            <p class="muted">Khusus pemulihan file hilang di hardisk berdasarkan ID (contoh: <code>IF-000001</code>). Produksi normal tetap terkunci 100% anti-cetak-ulang.</p>
+            <div class="inline-form">
+              <input type="text" id="inp-recover-id" placeholder="Masukkan Design ID (mis. IF-000001)" />
+              <button id="btn-recover-id" class="btn btn-primary">Pulihkan File</button>
+            </div>
+            <div id="recover-result" class="muted small"></div>
+          </div>
+
+          <div class="tool-card">
+            <h3>Backup, Restore &amp; Integritas SQLite</h3>
+            <p class="muted">Simpan cadangan JSON saat pindah laptop atau verifikasi integritas database SQLite.</p>
+            <div class="btn-row">
+              <button id="btn-db-backup" class="btn">Ekspor Backup JSON</button>
+              <label class="btn">
+                Impor Backup JSON
+                <input type="file" id="inp-db-import" accept=".json" class="hidden" />
+              </label>
+              <button id="btn-db-verify" class="btn btn-primary">Verifikasi Integritas</button>
+            </div>
+            <div id="db-tool-result" class="muted small"></div>
+          </div>
+        </div>
+
+        <div class="tool-card">
+          <div class="card-head-row">
+            <div>
+              <h3>Audit &amp; Self-Test Otomatis</h3>
+              <p class="muted">Jalankan pengujian penuh: 128+ konsep, 5 stylizer, 32 fusion, sintaks EPS, paritas EPS vs JPG, anti-duplikat SQLite, seamless 5 drop, dan profil Freepik.</p>
+            </div>
+            <button id="btn-run-selftest" class="btn btn-accent">Jalankan Self-Test Otomatis</button>
+          </div>
+          <pre id="selftest-output" class="log-box">Belum dijalankan dari UI. Klik tombol di atas untuk memulai audit lengkap.</pre>
+        </div>
+
+        <div class="tool-card">
+          <h3>Riwayat Registry Terbaru</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Status</th>
+                  <th>Sub-Konsep</th>
+                  <th>Stylizer</th>
+                  <th>Palet</th>
+                  <th>Nama File</th>
+                </tr>
+              </thead>
+              <tbody id="registry-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL INSPEKTOR & UJI SEAMLESS -->
+  <div id="inspector-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-close-bg"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-title">Inspeksi Vektor</h3>
+          <span id="modal-meta" class="muted small"></span>
+        </div>
+        <div class="modal-tools">
+          <button class="btn btn-sm" id="btn-view-single">1x Vektor SVG</button>
+          <button class="btn btn-sm" id="btn-view-2x2">Uji Seamless 2x2</button>
+          <button class="btn btn-sm" id="btn-view-3x3">Uji Seamless 3x3</button>
+          <button class="btn btn-sm btn-primary" id="btn-modal-inkscape">Buka di Inkscape</button>
+          <button class="btn btn-sm btn-danger" id="btn-modal-close">Tutup</button>
+        </div>
+      </div>
+      <div class="modal-stage" id="modal-stage"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
