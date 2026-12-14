@@ -104,12 +104,15 @@ def main():
 
     try:
         res = json.loads(proc.stdout.strip().splitlines()[-1])
+        errs = res.get("errors") or []
+        err_line = f"Gagal      : {res.get('failed', 0)}\n" + (f"Detail Err : {errs[0]}\n" if errs else "")
         sys.stderr.write(
             "=========================================================\n"
             "  InkForge Studio — Ekspor Batch Massal SELESAI!\n"
             "=========================================================\n"
             f"Batch ID   : {res.get('batch_id')}\n"
             f"Selesai    : {res.get('completed')} / {res.get('total')} desain\n"
+            f"{err_line}"
             f"Folder Out : {res.get('output_dir')}\n"
             f"File ZIP   : {res.get('zip_file') or '(tidak dicentang)'}\n"
             f"Manifest   : {res.get('manifest_csv')}\n"

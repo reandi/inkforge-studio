@@ -320,6 +320,8 @@
       });
       $("batch-bar").classList.remove("hidden");
       $("btn-download-zip").classList.add("hidden");
+      $("batch-errors").classList.add("hidden");
+      $("batch-errors").textContent = "";
       startPollingBatch();
       showToast("Ekspor batch streaming 1-per-1 dimulai!");
     } catch (err) {
@@ -338,6 +340,13 @@
         $("batch-sub").textContent = `${st.completed} / ${st.total} selesai (${st.failed} gagal) • ${st.current_item || ""}`;
         $("btn-pause").classList.toggle("hidden", st.status !== "running");
         $("btn-resume").classList.toggle("hidden", st.status !== "paused");
+        const errBox = $("batch-errors");
+        if (st.errors && st.errors.length > 0) {
+          errBox.classList.remove("hidden");
+          errBox.textContent = `Detail gagal (${st.errors.length}): ${st.errors.slice(0, 3).join(" | ")}`;
+        } else {
+          errBox.classList.add("hidden");
+        }
         const hasZip = Boolean(st.zip_file && st.status === "completed");
         const dlBtn = $("btn-download-zip");
         dlBtn.classList.toggle("hidden", !hasZip);

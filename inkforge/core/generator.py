@@ -247,34 +247,87 @@ def generate_unique_design(
     req: DesignRequest,
     registry: DesignRegistry,
     seq_num: int,
-    max_attempts: int = 16,
+    max_attempts: int = 36,
 ) -> GeneratedDesign:
-    """Generate a guaranteed-unique design checked against SQLite permanent anti-duplicate registry."""
+    """Generate a guaranteed-unique design checked against SQLite permanent anti-duplicate registry.
+
+    Uses progressive structural mutation if early seeds collide in dHash/structure:
+      - Attempts 0..7   : vary seed (preserves exact concept, style, palette, drop layout)
+      - Attempts 8..13  : vary seed + drop layout + fresh palette from family + harmonic variant
+      - Attempts 14..19 : vary seed + cycle all 5 stylizers + toggle text mode
+      - Attempts 20..35 : rotate sibling concepts within same category/pillar (or fusion recipes) if all direct variants collide
+    """
+    discover_concepts()
     base_seed = req.seed if req.seed is not None else random.SystemRandom().randint(100000, 99999999)
+    all_styles = list(STYLIZERS.keys())
+    cur_seq = max(seq_num, registry.next_sequence_number())
+
+    # Prepare fallback sibling concepts from same category/pillar ONLY if all direct variations collide
+    fallback_concepts: List[str] = []
+    if req.concept_id:
+        base_spec = CONCEPT_REGISTRY.get(req.concept_id)
+        if base_spec:
+            fb_rng = random.Random(base_seed ^ 0x5A5A)
+            same_cat = [c.id for c in CONCEPT_REGISTRY.by_category(base_spec.category) if c.id != req.concept_id]
+            same_pil = [c.id for c in CONCEPT_REGISTRY.by_pillar(base_spec.pillar) if c.id != req.concept_id and c.id not in same_cat]
+            fb_rng.shuffle(same_cat)
+            fb_rng.shuffle(same_pil)
+            fallback_concepts = same_cat + same_pil
+
+    fallback_fusions: List[str] = []
+    if req.fusion_id:
+        fb_rng = random.Random(base_seed ^ 0x3C3C)
+        fallback_fusions = [f.id for f in FUSION_RECIPES if f.id != req.fusion_id]
+        fb_rng.shuffle(fallback_fusions)
+
     last_reason = ""
     for attempt in range(max_attempts):
+        trial_seed = base_seed + attempt * 104729 + (attempt * attempt * 31)
+        trial_style = req.style_engine
+        trial_drop = req.drop_layout
+        trial_pal = req.palette_name
+        trial_harm = req.harmonic_variant
+        trial_text = req.text_mode
+        trial_cid = req.concept_id
+        trial_fid = req.fusion_id
+
+        if attempt >= 8:
+            trial_drop = DROP_LAYOUTS[attempt % len(DROP_LAYOUTS)]
+            trial_pal = None
+            trial_harm = True
+        if attempt >= 14:
+            trial_style = all_styles[(all_styles.index(req.style_engine) + attempt) % len(all_styles)] if req.style_engine in all_styles else all_styles[attempt % len(all_styles)]
+            trial_text = "outlined" if (attempt % 2 == 1) else "blank"
+        if attempt >= 20:
+            if trial_fid and fallback_fusions:
+                trial_fid = fallback_fusions[(attempt - 20) % len(fallback_fusions)]
+            elif fallback_concepts:
+                trial_cid = fallback_concepts[(attempt - 20) % len(fallback_concepts)]
+
         trial_req = DesignRequest(
-            concept_id=req.concept_id,
-            fusion_id=req.fusion_id,
-            style_engine=req.style_engine,
-            palette_name=req.palette_name,
+            concept_id=trial_cid,
+            fusion_id=trial_fid,
+            style_engine=trial_style,
+            palette_name=trial_pal,
             palette_family=req.palette_family,
             ratio=req.ratio,
             agency_profile=req.agency_profile,
             presentation_mode=req.presentation_mode,
             slide_role=req.slide_role,
-            text_mode=req.text_mode,
-            drop_layout=req.drop_layout,
+            text_mode=trial_text,
+            drop_layout=trial_drop,
             gradient_mode=req.gradient_mode,
             expand_strokes=req.expand_strokes,
-            seed=base_seed + attempt * 7919,
-            harmonic_variant=req.harmonic_variant,
+            seed=trial_seed,
+            harmonic_variant=trial_harm,
         )
-        design = generate_single_design(trial_req, seq_num=seq_num)
+        design = generate_single_design(trial_req, seq_num=cur_seq)
         is_dup, reason = registry.check_duplicate(design.structure_key, design.dhashes, design_id=design.design_id)
         if not is_dup:
             return design
         last_reason = reason
+        if "ID " in reason:
+            cur_seq = max(cur_seq + 1, registry.next_sequence_number())
     raise RuntimeError(f"Gagal menghasilkan desain unik setelah {max_attempts} percobaan: {last_reason}")
 
 
@@ -282,17 +335,20 @@ def generate_presentation_slide_set(
     req: DesignRequest,
     start_seq: int,
     registry: Optional[DesignRegistry] = None,
-    max_attempts: int = 16,
+    max_attempts: int = 24,
 ) -> List[GeneratedDesign]:
     """Generate a coordinated 4-slide presentation set: Cover, Content, Section_Divider, Closing.
 
     When registry is provided, verifies every slide against duplicate/ID conflicts before returning.
     """
+    discover_concepts()
     base_seed = req.seed if req.seed is not None else random.SystemRandom().randint(100000, 99999999)
     rng = random.Random(base_seed)
     shared_palette = get_palette(name=req.palette_name, family=req.palette_family, rng=rng)
     roles = ("Cover", "Content", "Section_Divider", "Closing")
+    all_styles = list(STYLIZERS.keys())
     slides: List[GeneratedDesign] = []
+    seen_local_keys: set[str] = set()
     seq = start_seq
     if registry is not None:
         seq = max(seq, registry.next_sequence_number())
@@ -301,11 +357,13 @@ def generate_presentation_slide_set(
         chosen: Optional[GeneratedDesign] = None
         last_reason = ""
         for attempt in range(max_attempts):
+            trial_style = req.style_engine if attempt < 8 else all_styles[(attempt + idx) % len(all_styles)]
+            trial_pal = shared_palette.name if attempt < 12 else None
             sreq = DesignRequest(
                 concept_id=req.concept_id,
                 fusion_id=req.fusion_id,
-                style_engine=req.style_engine,
-                palette_name=shared_palette.name,
+                style_engine=trial_style,
+                palette_name=trial_pal,
                 palette_family=shared_palette.family,
                 ratio=req.ratio,
                 agency_profile=req.agency_profile,
@@ -315,10 +373,13 @@ def generate_presentation_slide_set(
                 drop_layout=req.drop_layout,
                 gradient_mode=req.gradient_mode,
                 expand_strokes=req.expand_strokes,
-                seed=base_seed + idx * 31 + attempt * 7919,
-                harmonic_variant=req.harmonic_variant,
+                seed=base_seed + idx * 977 + attempt * 104729,
+                harmonic_variant=req.harmonic_variant or (attempt >= 8),
             )
             cand = generate_single_design(sreq, seq_num=seq)
+            if cand.structure_key in seen_local_keys:
+                last_reason = "Struktur slide identik dalam satu Slide Set"
+                continue
             if registry is None:
                 chosen = cand
                 break
@@ -331,6 +392,7 @@ def generate_presentation_slide_set(
                 seq = max(seq + 1, registry.next_sequence_number())
         if chosen is None:
             raise RuntimeError(f"Gagal menghasilkan slide unik ({role}) setelah {max_attempts} percobaan: {last_reason}")
+        seen_local_keys.add(chosen.structure_key)
         slides.append(chosen)
         seq += 1
     return slides

@@ -344,10 +344,78 @@ for (let ci = 0; ci < CONCEPTS.length; ci++) {
     print("[PASS] test_standalone_html_100_combos_gs_zip (100/100 combos OK, 100/100 EPS Ghostscript OK, pure-JS ZIP testzip() OK)")
 
 
+def test_mass_batch_zero_failures_and_voronoi() -> None:
+    from inkforge.concepts import REGISTRY as CONCEPT_REGISTRY, discover_concepts
+    from inkforge.core.generator import StreamingBatchRunner, generate_single_design
+    from inkforge.core.registry import plan_round_robin_items
+
+    all_c = discover_concepts()
+    # 1. Verify all 128 concepts generate non-empty artwork paths and p3_om_03 Voronoi has >= 15 cells
+    voronoi_paths = 0
+    for spec in all_c:
+        d = generate_single_design(DesignRequest(concept_id=spec.id, seed=101, ratio="16:9"), seq_num=1)
+        non_bg = sum(len(layer.paths) for layer in d.doc.layers if layer.name != "01_Background")
+        if spec.id == "p3_om_03":
+            voronoi_paths = non_bg
+        assert non_bg >= 2, f"Concept {spec.id} ({spec.name}) produced empty artwork ({non_bg} paths)"
+    assert voronoi_paths >= 15, f"Voronoi p3_om_03 expected >= 15 paths, got {voronoi_paths}"
+
+    # 2. Verify zero failures on previously collision-prone category batches + 100-item Round-Robin + Slide Set
+    scenarios = [
+        ("Presentasi 30", [c.id for c in CONCEPT_REGISTRY.by_category("Background Presentasi & Corporate Clean")], 30, "16:9", False),
+        ("Sertifikat 30", [c.id for c in CONCEPT_REGISTRY.by_category("Sertifikat, Piagam & Award Frame")], 30, "3:2", False),
+        ("Undangan 30", [c.id for c in CONCEPT_REGISTRY.by_category("Kartu Undangan & Ucapan")], 30, "2:3", False),
+        ("Banner 30", [c.id for c in CONCEPT_REGISTRY.by_category("Banner Web, Flyer, Poster & Feed/Story Sosmed")], 30, "16:9", False),
+        ("Pattern Botani 30", [c.id for c in CONCEPT_REGISTRY.by_category("Botani & Flora Sambung")], 30, "1:1", False),
+        ("Round-Robin 100", [c.id for c in all_c], 100, "16:9", False),
+        ("Slide Set 3x4", [c.id for c in CONCEPT_REGISTRY.by_category("Background Presentasi & Corporate Clean")], 3, "16:9", True),
+    ]
+    for label, cids, cnt, ratio, is_ss in scenarios:
+        with tempfile.TemporaryDirectory(prefix="inkforge_mass_") as tmp:
+            reg = DesignRegistry(Path(tmp) / "reg.sqlite")
+            runner = StreamingBatchRunner(reg, Path(tmp) / "out")
+            chosen = plan_round_robin_items(cids, cnt, seed=5555)
+            reqs = [DesignRequest(concept_id=cid, seed=5555 + i * 7919, ratio=ratio) for i, cid in enumerate(chosen)]
+            st = runner.run_batch(reqs, formats=("svg",), cpu_mode="fast", slide_set_mode=is_ss)
+            expected = cnt * 4 if is_ss else cnt
+            assert st["failed"] == 0, f"{label} had failures: {st['errors'][:3]}"
+            assert st["completed"] == expected, f"{label} expected {expected}, got {st['completed']}"
+
+    # 3. Verify gallery-sourced batch export syncs changed agency_profile (universal preview -> adobe_stock 5760x3240 export)
+    with tempfile.TemporaryDirectory(prefix="inkforge_agency_sync_") as tmp:
+        tmp_p = Path(tmp)
+        app = create_app(db_path=tmp_p / "reg.sqlite", output_root=tmp_p / "out")
+        client = TestClient(app)
+        rp = client.post("/api/preview/generate", json={"mode": "round_robin", "count": 3, "ratio": "16:9", "agency_profile": "universal"})
+        assert rp.status_code == 200
+        keys = [it["key"] for it in rp.json()["items"]]
+        rs = client.post("/api/batch/start", json={
+            "use_gallery_items": True, "gallery_keys": keys,
+            "agency_profile": "adobe_stock", "ratio": "16:9",
+            "formats": ["svg", "eps"], "cpu_mode": "fast",
+        })
+        assert rs.status_code == 200
+        st = {}
+        for _ in range(120):
+            st = client.get("/api/batch/status").json()
+            if st.get("status") in ("completed", "canceled"):
+                break
+            time.sleep(0.1)
+        assert st.get("completed") == 3 and st.get("failed") == 0, st
+        out_dir = Path(st["output_dir"])
+        eps_sample = next(out_dir.glob("*.eps")).read_text(encoding="ascii")
+        svg_sample = next(out_dir.glob("*.svg")).read_text(encoding="utf-8")
+        assert "%%BoundingBox: 0 0 5760 3240" in eps_sample, "EPS did not sync to Adobe Stock 5760x3240"
+        assert 'viewBox="0 0 5760 3240"' in svg_sample, "SVG did not sync to Adobe Stock 5760x3240"
+
+    print(f"[PASS] test_mass_batch_zero_failures_and_voronoi (128/128 non-empty, Voronoi={voronoi_paths} paths, 262/262 mass batch 0 failed, AdobeStock sync exact)")
+
+
 def main() -> None:
     test_registry_sequence_and_fd_cleanup()
     test_fastapi_ban_replace_and_batch_zip()
     test_standalone_html_100_combos_gs_zip()
+    test_mass_batch_zero_failures_and_voronoi()
     print("=" * 72)
     print("ALL REGRESSION & AUDIT TESTS PASSED 100%!")
     print("=" * 72)

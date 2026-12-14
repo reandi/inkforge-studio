@@ -518,6 +518,10 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
                     if k in slot_table:
                         req_copy = replace(
                             slot_table[k].request,
+                            agency_profile=payload.agency_profile,
+                            ratio=payload.ratio,
+                            presentation_mode=payload.presentation_mode,
+                            text_mode=payload.text_mode,
                             gradient_mode=payload.gradient_mode,
                             expand_strokes=payload.expand_strokes,
                         )

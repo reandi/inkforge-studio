@@ -124,11 +124,13 @@ def gen_pat_voronoi(ctx: GenerationContext) -> None:
             e_val = (e[0] - mx) * nx + (e[1] - my) * ny
             if e_val <= 0:
                 if s_val > 0:
-                    t = s_val / max(1e-9, s_val - e_val)
+                    denom = s_val - e_val
+                    t = (s_val / denom) if abs(denom) > 1e-9 else 0.5
                     out.append((s[0] + t * (e[0] - s[0]), s[1] + t * (e[1] - s[1])))
                 out.append(e)
             elif s_val <= 0:
-                t = s_val / max(1e-9, s_val - e_val)
+                denom = s_val - e_val
+                t = (s_val / denom) if abs(denom) > 1e-9 else 0.5
                 out.append((s[0] + t * (e[0] - s[0]), s[1] + t * (e[1] - s[1])))
             s, s_val = e, e_val
         return out

@@ -78,16 +78,30 @@ def _dhash_64_from_gray(arr_9x8: np.ndarray) -> int:
 def compute_5sym_dhashes(img: Image.Image) -> Dict[str, int]:
     """Compute 64-bit dHash for 5 symmetries (normal, flip_h, flip_v, rot180, transpose_90)
     plus light/dark inversion check for every symmetry (10 hashes total).
+
+    Uses BOX area-averaging on exact (9, 8) (and transposed (9, 8)) with contrast stretching
+    so thin vector borders are faithfully preserved and flip H/V/rot180/transpose match with 0-bit error.
     """
-    gray_sq = img.convert("L").resize((9, 9), Image.Resampling.BILINEAR)
-    base = np.asarray(gray_sq, dtype=np.float32)
+    gray = img.convert("L")
+    base = np.asarray(gray.resize((9, 8), Image.Resampling.BOX), dtype=np.float32)
+    lo, hi = float(base.min()), float(base.max())
+    if hi - lo > 1.0:
+        base = (base - lo) * (255.0 / (hi - lo))
+
+    trans = np.asarray(
+        gray.transpose(Image.Transpose.TRANSPOSE).resize((9, 8), Image.Resampling.BOX),
+        dtype=np.float32,
+    )
+    tlo, thi = float(trans.min()), float(trans.max())
+    if thi - tlo > 1.0:
+        trans = (trans - tlo) * (255.0 / (thi - tlo))
 
     transforms = {
-        "normal": base[:8, :9],
-        "flip_h": np.fliplr(base)[:8, :9],
-        "flip_v": np.flipud(base)[:8, :9],
-        "rot180": np.rot90(base, 2)[:8, :9],
-        "transpose_90": base.T[:8, :9],
+        "normal": base,
+        "flip_h": np.fliplr(base),
+        "flip_v": np.flipud(base),
+        "rot180": np.rot90(base, 2),
+        "transpose_90": trans,
     }
 
     hashes: Dict[str, int] = {}

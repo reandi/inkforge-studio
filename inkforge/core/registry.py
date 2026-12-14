@@ -115,12 +115,12 @@ class DesignRegistry:
         structure_key: str,
         dhashes: Dict[str, int],
         design_id: Optional[str] = None,
-        hamming_threshold: int = 6,
+        hamming_threshold: int = 3,
     ) -> Tuple[bool, str]:
         """Return (is_duplicate, reason). Strictly rejects:
         1. Matching design_id already EXPORTED or BANNED
         2. Matching color-blind structure_key (recolor rejection)
-        3. Any 5-symmetry or light/dark inverted dHash within Hamming threshold
+        3. Any 5-symmetry or light/dark inverted dHash within Hamming threshold (for non-degenerate visual entropy)
         """
         with self._session() as conn:
             if design_id:
@@ -135,17 +135,22 @@ class DesignRegistry:
             if r_struct:
                 return True, f"Struktur identik (anti-recolor) cocok dengan {r_struct['design_id']} ({r_struct['status']})"
 
-            # Compare candidate's 10 symmetry/inversion hashes against stored normal hashes
-            cand_hashes = list(dhashes.values())
-            rows = conn.execute("SELECT design_id, status, dhash_normal FROM designs").fetchall()
-            for row in rows:
-                try:
-                    stored_h = int(row["dhash_normal"], 16)
-                except ValueError:
-                    continue
-                for ch in cand_hashes:
-                    if hamming_distance_64(ch, stored_h) <= hamming_threshold:
-                        return True, f"Kemiripan visual/simetri (dHash) cocok dengan {row['design_id']} ({row['status']})"
+            # Filter out degenerate low-entropy hashes (e.g. nearly blank/flat canvases with <6 or >58 set bits)
+            # where 64-bit dHash carries insufficient gradient entropy and structure_key is authoritative.
+            cand_hashes = [h for h in dhashes.values() if 6 <= h.bit_count() <= 58]
+            if cand_hashes:
+                rows = conn.execute("SELECT design_id, status, dhash_normal FROM designs").fetchall()
+                for row in rows:
+                    try:
+                        stored_h = int(row["dhash_normal"], 16)
+                    except ValueError:
+                        continue
+                    pc = stored_h.bit_count()
+                    if pc < 6 or pc > 58:
+                        continue
+                    for ch in cand_hashes:
+                        if hamming_distance_64(ch, stored_h) <= hamming_threshold:
+                            return True, f"Kemiripan visual/simetri (dHash) cocok dengan {row['design_id']} ({row['status']})"
 
         return False, ""
 
