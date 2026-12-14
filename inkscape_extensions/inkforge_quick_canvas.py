@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Thin Inkscape Wrapper — Generate Cepat ke Kanvas.
-
-Uses ONLY Python standard library (os, sys, json, subprocess) to call the isolated
-venv interpreter (`run_studio.py quick-svg`) and emit a clean, layered Inkscape SVG
-directly onto the active Inkscape canvas via stdout.
-"""
+"""Thin Inkscape Wrapper — Generate Cepat ke Kanvas (1:1 Agency Artboard Size)."""
 
 import json
 import os
@@ -25,6 +20,7 @@ def _load_config():
 
 def main():
     opts = {
+        "agency_profile": "universal",
         "concept": "random",
         "style": "editorial_flat",
         "palette_family": "All",
@@ -56,6 +52,7 @@ def main():
         venv_python,
         run_script,
         "quick-svg",
+        "--agency-profile", opts["agency_profile"],
         "--concept", opts["concept"],
         "--style", opts["style"],
         "--palette-family", opts["palette_family"],

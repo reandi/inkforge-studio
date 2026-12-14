@@ -3,6 +3,12 @@
   let galleryItems = [];
   let activeInspectItem = null;
   let pollTimer = null;
+  let thumbObserver = null;
+
+  // Lightweight throttled thumbnail loader (max 3 concurrent fetches so 500 cards stay whisper-quiet on Lubuntu!)
+  const thumbQueue = [];
+  let activeThumbFetches = 0;
+  const MAX_CONCURRENT_THUMBS = 3;
 
   const $ = (id) => document.getElementById(id);
 
@@ -75,11 +81,22 @@
     }
   }
 
-  function updateProfileDesc() {
+  function updateProfileAndArtboardBadge() {
     if (!catalog) return;
     const pid = $("sel-profile").value;
+    const ratio = $("sel-ratio").value || "16:9";
     const prof = catalog.profiles.find((p) => p.id === pid);
     $("profile-desc").textContent = prof ? prof.description : "";
+    if (prof && prof.resolutions && prof.resolutions[ratio]) {
+      const [w, h] = prof.resolutions[ratio];
+      const mp = ((w * h) / 1000000).toFixed(2);
+      $("live-artboard-badge").textContent = `Artboard & JPG: ${w} × ${h} px (${mp} MP) • 1:1 Inkscape`;
+    }
+  }
+
+  function syncPreviewButtonWithBatchSize() {
+    const n = parseInt($("sel-batchsize").value, 10) || 10;
+    $("btn-gen-preview").textContent = `Buat Pratinjau Galeri (${n} Desain)`;
   }
 
   function collectParams() {
@@ -112,69 +129,114 @@
     };
   }
 
+  function pumpThumbQueue() {
+    while (activeThumbFetches < MAX_CONCURRENT_THUMBS && thumbQueue.length > 0) {
+      const img = thumbQueue.shift();
+      if (!img || !img.isConnected || img.dataset.loaded === "1") continue;
+      const url = img.dataset.src;
+      if (!url) continue;
+      activeThumbFetches++;
+      img.dataset.loaded = "1";
+      const done = () => {
+        activeThumbFetches = Math.max(0, activeThumbFetches - 1);
+        img.classList.remove("thumb-loading");
+        pumpThumbQueue();
+      };
+      img.onload = done;
+      img.onerror = done;
+      img.src = url;
+    }
+  }
+
+  function setupLazyObserver() {
+    if (thumbObserver) thumbObserver.disconnect();
+    thumbQueue.length = 0;
+    thumbObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const img = entry.target;
+            thumbObserver.unobserve(img);
+            if (img.dataset.loaded !== "1") {
+              thumbQueue.push(img);
+              pumpThumbQueue();
+            }
+          }
+        }
+      },
+      { rootMargin: "260px 0px" }
+    );
+  }
+
+  function buildCardElement(item, index) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.key = item.key;
+
+    let copyHtml = "";
+    if (item.has_copy_space) {
+      copyHtml = `<div class="copyspace-box" style="left:6%;top:12%;width:64%;height:76%;"></div>`;
+    }
+    const swatches = (item.palette_colors || []).map((c) => `<span class="swatch" style="background:${c}" title="${c}"></span>`).join("");
+
+    card.innerHTML = `
+      <div class="card-thumb-wrap" title="Klik untuk Zoom Inspeksi">
+        <img class="thumb-img thumb-loading" data-src="${item.thumb_url}" alt="${item.sub_concept}" decoding="async" />
+        <span class="card-num">#${index + 1}</span>
+        ${copyHtml}
+      </div>
+      <div class="card-body">
+        <div class="card-title">${item.sub_concept}</div>
+        <div class="card-meta">
+          <span class="pill">${item.width_px}×${item.height_px} px (${item.megapixels} MP)</span>
+          <span class="pill">${item.agency_profile}</span>
+          <span class="pill">${item.style_engine}</span>
+          ${item.is_seamless ? `<span class="pill">${item.drop_layout}</span>` : ""}
+        </div>
+        <div class="card-meta">
+          <div class="swatches">${swatches}</div>
+          <span>${item.palette_name} &bull; ${item.ratio}</span>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-sm act-inspect">Zoom Inspeksi</button>
+        <button class="btn btn-sm act-seamless">${item.is_seamless ? "Uji 2x2 / 3x3" : "Uji Tile 2x2"}</button>
+        <button class="btn btn-sm btn-primary act-inkscape">Buka di Inkscape</button>
+        <button class="btn btn-sm btn-danger act-ban">Hapus &amp; Ganti</button>
+      </div>
+    `;
+
+    const imgEl = card.querySelector(".thumb-img");
+    if (thumbObserver) thumbObserver.observe(imgEl);
+
+    card.querySelector(".card-thumb-wrap").addEventListener("click", () => openInspector(item, "single"));
+    card.querySelector(".act-inspect").addEventListener("click", () => openInspector(item, "single"));
+    card.querySelector(".act-seamless").addEventListener("click", () => openInspector(item, "2x2"));
+    card.querySelector(".act-inkscape").addEventListener("click", () => openInInkscape(item.key));
+    card.querySelector(".act-ban").addEventListener("click", () => banAndReplace(item.key));
+    return card;
+  }
+
   function renderGallery() {
     const grid = $("gallery-grid");
+    $("gallery-count-pill").textContent = `${galleryItems.length} Desain`;
     if (!galleryItems.length) {
       grid.innerHTML = '<div class="empty-state"><h3>Galeri Kosong</h3><p>Klik <strong>Buat Pratinjau Galeri</strong> untuk mulai.</p></div>';
       return;
     }
+    setupLazyObserver();
     grid.innerHTML = "";
-    for (const item of galleryItems) {
-      const card = document.createElement("div");
-      card.className = "card";
-      card.dataset.key = item.key;
-
-      let copyHtml = "";
-      if (item.has_copy_space) {
-        const z = item.copy_space_zone || { x: item.width_pt * 0.08, y: item.height_pt * 0.12, w: item.width_pt * 0.65, h: item.height_pt * 0.74 };
-        const leftPct = (z.x / item.width_pt) * 100;
-        const topPct = (z.y / item.height_pt) * 100;
-        const wPct = (z.w / item.width_pt) * 100;
-        const hPct = (z.h / item.height_pt) * 100;
-        copyHtml = `<div class="copyspace-box" style="left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;"></div>`;
-      }
-
-      const swatches = (item.palette_colors || []).map((c) => `<span class="swatch" style="background:${c}" title="${c}"></span>`).join("");
-
-      card.innerHTML = `
-        <div class="card-thumb-wrap" title="Klik untuk Zoom Inspeksi">
-          <img src="${item.thumb_data_url}" alt="${item.sub_concept}" />
-          ${copyHtml}
-        </div>
-        <div class="card-body">
-          <div class="card-title">${item.sub_concept}</div>
-          <div class="card-meta">
-            <span class="pill">${item.style_engine}</span>
-            <span class="pill">${item.ratio}</span>
-            ${item.is_seamless ? `<span class="pill">Seamless: ${item.drop_layout}</span>` : ""}
-            ${item.has_copy_space ? `<span class="pill">Copy-Space</span>` : ""}
-          </div>
-          <div class="card-meta">
-            <div class="swatches">${swatches}</div>
-            <span>${item.palette_name} &bull; ${item.path_count} paths</span>
-          </div>
-        </div>
-        <div class="card-actions">
-          <button class="btn btn-sm act-inspect">Zoom Inspeksi</button>
-          <button class="btn btn-sm act-seamless">${item.is_seamless ? "Uji 2x2 / 3x3" : "Uji Tile 2x2"}</button>
-          <button class="btn btn-sm btn-primary act-inkscape">Buka di Inkscape</button>
-          <button class="btn btn-sm btn-danger act-ban">Hapus &amp; Ganti</button>
-        </div>
-      `;
-
-      card.querySelector(".card-thumb-wrap").addEventListener("click", () => openInspector(item, "single"));
-      card.querySelector(".act-inspect").addEventListener("click", () => openInspector(item, "single"));
-      card.querySelector(".act-seamless").addEventListener("click", () => openInspector(item, "2x2"));
-      card.querySelector(".act-inkscape").addEventListener("click", () => openInInkscape(item.key));
-      card.querySelector(".act-ban").addEventListener("click", () => banAndReplace(item.key));
-      grid.appendChild(card);
-    }
+    const frag = document.createDocumentFragment();
+    galleryItems.forEach((item, idx) => {
+      frag.appendChild(buildCardElement(item, idx));
+    });
+    grid.appendChild(frag);
   }
 
   function openInspector(item, viewMode = "single") {
     activeInspectItem = item;
     $("modal-title").textContent = item.sub_concept;
-    $("modal-meta").textContent = `${item.pillar} • ${item.category} • ${item.style_engine} • ${item.palette_name} • ${item.ratio}`;
+    $("modal-meta").textContent = `${item.width_px}×${item.height_px} px (${item.megapixels} MP) • ${item.agency_profile} • ${item.style_engine} • ${item.palette_name}`;
     $("inspector-modal").classList.remove("hidden");
     renderInspectorStage(viewMode);
   }
@@ -206,8 +268,14 @@
       showToast("Memblokir permanen (BANNED) di SQLite & membuat pengganti...");
       const res = await api(`/api/preview/${key}/ban_replace`, { method: "POST" });
       const idx = galleryItems.findIndex((x) => x.key === key);
-      if (idx >= 0) galleryItems[idx] = res.replacement;
-      renderGallery();
+      if (idx >= 0) {
+        galleryItems[idx] = res.replacement;
+        const oldCard = document.querySelector(`.card[data-key="${key}"]`);
+        if (oldCard) {
+          const newCard = buildCardElement(res.replacement, idx);
+          oldCard.replaceWith(newCard);
+        }
+      }
       showToast(`ID ${res.banned_id} terkunci BANNED permanen & diganti otomatis.`);
       refreshRegistryStats();
     } catch (err) {
@@ -216,24 +284,24 @@
   }
 
   async function generatePreviewGallery() {
+    const p = collectParams();
     const btn = $("btn-gen-preview");
     btn.disabled = true;
-    btn.textContent = "Merender Pratinjau...";
+    btn.textContent = `Menyiapkan ${p.batch_size} Pratinjau...`;
     try {
-      const p = collectParams();
       const res = await api("/api/preview/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...p, count: 8 }),
+        body: JSON.stringify({ ...p, count: p.batch_size }),
       });
       galleryItems = res.items || [];
       renderGallery();
-      showToast(`${galleryItems.length} pratinjau vektor selesai dirender!`);
+      showToast(`${galleryItems.length} kartu pratinjau siap (lazy-load ringan aktif, ukuran ${p.agency_profile} ${p.ratio})!`);
     } catch (err) {
       showToast(`Error: ${err.message}`, 5000);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Buat Pratinjau Galeri (8 Desain)";
+      syncPreviewButtonWithBatchSize();
     }
   }
 
@@ -306,12 +374,10 @@
     catalog = await api("/api/catalog");
     $("concept-count-badge").textContent = catalog.concept_count;
 
-    // Populate Pillar / Category / Concept
     const pillars = Object.keys(catalog.tree);
     populateSelect($("sel-pillar"), pillars);
     populateCategoriesForPillar();
 
-    // Populate Fusions
     const fSel = $("sel-fusion");
     fSel.innerHTML = '<option value="">Semua 32 Resep Fusion (Acak Merata)</option>';
     for (const f of catalog.fusions) {
@@ -321,7 +387,6 @@
       fSel.appendChild(o);
     }
 
-    // Populate Stylizers
     const stSel = $("sel-style");
     for (const s of catalog.stylizers) {
       const o = document.createElement("option");
@@ -331,14 +396,13 @@
     }
     stSel.value = "editorial_flat";
 
-    // Palettes
     populateSelect($("sel-pal-family"), catalog.palette_families);
     populatePalettesForFamily();
 
-    // Profiles, Ratios, Drops, Batch Sizes
     populateSelect($("sel-profile"), catalog.profiles, (p) => p.name, (p) => p.id);
-    updateProfileDesc();
     populateSelect($("sel-ratio"), catalog.ratios);
+    updateProfileAndArtboardBadge();
+
     for (const dl of catalog.drop_layouts) {
       const o = document.createElement("option");
       o.value = dl;
@@ -347,13 +411,15 @@
     }
     $("sel-drop").value = "Full-Drop";
     populateSelect($("sel-batchsize"), catalog.batch_sizes, (n) => `${n} Desain`, (n) => n);
+    syncPreviewButtonWithBatchSize();
 
-    // Events
     $("sel-mode").addEventListener("change", updateModeVisibility);
     $("sel-pillar").addEventListener("change", populateCategoriesForPillar);
     $("sel-category").addEventListener("change", populateConceptsForCategory);
     $("sel-pal-family").addEventListener("change", populatePalettesForFamily);
-    $("sel-profile").addEventListener("change", updateProfileDesc);
+    $("sel-profile").addEventListener("change", updateProfileAndArtboardBadge);
+    $("sel-ratio").addEventListener("change", updateProfileAndArtboardBadge);
+    $("sel-batchsize").addEventListener("change", syncPreviewButtonWithBatchSize);
 
     $("btn-gen-preview").addEventListener("click", generatePreviewGallery);
     $("btn-export-batch").addEventListener("click", () => startBatchExport(false));
@@ -374,7 +440,6 @@
       $("theme-toggle").textContent = next === "dark" ? "Mode Terang" : "Mode Gelap";
     });
 
-    // Tabs
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -385,7 +450,6 @@
       });
     });
 
-    // Modal controls
     $("btn-modal-close").addEventListener("click", () => $("inspector-modal").classList.add("hidden"));
     $("modal-close-bg").addEventListener("click", () => $("inspector-modal").classList.add("hidden"));
     $("btn-view-single").addEventListener("click", () => renderInspectorStage("single"));
@@ -393,7 +457,6 @@
     $("btn-view-3x3").addEventListener("click", () => renderInspectorStage("3x3"));
     $("btn-modal-inkscape").addEventListener("click", () => activeInspectItem && openInInkscape(activeInspectItem.key));
 
-    // Registry tools
     $("btn-recover-id").addEventListener("click", async () => {
       const id = $("inp-recover-id").value.trim();
       if (!id) return showToast("Masukkan Design ID terlebih dahulu.");
@@ -437,7 +500,7 @@
       const btn = $("btn-run-selftest");
       btn.disabled = true;
       btn.textContent = "Menjalankan Audit...";
-      $("selftest-output").textContent = "Sedang menguji seluruh 128+ konsep, 5 stylizer, 32 fusion, EPS, paritas visual, SQLite, seamless 5 drop, dan Freepik...";
+      $("selftest-output").textContent = "Sedang menguji seluruh 128 konsep, 5 stylizer, 32 fusion, ukuran 7 agensi 1:1 Inkscape, EPS vs JPG, SQLite, seamless 5 drop, Freepik, dan batch ZIP Inkscape...";
       try {
         const res = await api("/api/selftest/run", { method: "POST" });
         $("selftest-output").textContent = JSON.stringify(res, null, 2);

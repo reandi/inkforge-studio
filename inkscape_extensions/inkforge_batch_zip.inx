@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Ekspor Batch Massal (EPS, JPG, SVG + ZIP)</name>
+  <id>org.inkforge.studio.batchzip</id>
+  <param name="agency_profile" type="optiongroup" appearance="combo" gui-text="Profil Agensi (Ukuran Artboard &amp; JPG 1:1):">
+    <option value="universal">Universal Multi-Agency (5200x2925 / 4000x4000)</option>
+    <option value="shutterstock">Shutterstock (4800x2700 / 4000x4000)</option>
+    <option value="adobe_stock">Adobe Stock (5760x3240 / 4500x4500)</option>
+    <option value="vecteezy">Vecteezy (4480x2520 / 3600x3600)</option>
+    <option value="freepik">Freepik (6000x3375 / 5000x5000, EPS >= 0.5 MB)</option>
+    <option value="istock">iStock / Getty (4160x2340 / 3200x3200)</option>
+    <option value="dreamstime">Dreamstime (4608x2592 / 3800x3800)</option>
+  </param>
+  <param name="ratio" type="optiongroup" appearance="combo" gui-text="Rasio Aspek:">
+    <option value="16:9">16:9 (Landscape)</option>
+    <option value="3:2">3:2 (Classic)</option>
+    <option value="1:1">1:1 (Square / Pattern)</option>
+    <option value="9:16">9:16 (Story / Vertical)</option>
+    <option value="2:3">2:3 (Poster / Portrait)</option>
+  </param>
+  <param name="mode" type="optiongroup" appearance="combo" gui-text="Sumber Konsep (Anti-Similars Round-Robin):">
+    <option value="round_robin">Campur Merata Semua 128 Konsep</option>
+    <option value="pilar1">Pilar 1: Visual &amp; Presentasi (60 Konsep)</option>
+    <option value="pilar2">Pilar 2: Template Grid 12 Kolom (40 Konsep)</option>
+    <option value="pilar3">Pilar 3: Pattern Seamless (28 Konsep)</option>
+    <option value="fusion">Cross-Category Fusion (32 Resep)</option>
+  </param>
+  <param name="style" type="optiongroup" appearance="combo" gui-text="Mesin Gaya (Stylizer):">
+    <option value="random">Acak Merata (5 Stylizer)</option>
+    <option value="editorial_flat">Editorial Flat &amp; Two-Tone</option>
+    <option value="papercut_3d">3D Layered Papercut</option>
+    <option value="woodcut_engraving">Woodcut / Ink Engraving</option>
+    <option value="risograph_halftone">Risograph / Halftone Editorial</option>
+    <option value="luxury_gold_foil">Luxury Gold Foil &amp; Line-Art</option>
+  </param>
+  <param name="palette_family" type="optiongroup" appearance="combo" gui-text="Keluarga Palet OKLCH:">
+    <option value="All">Semua Keluarga (42 Palet)</option>
+    <option value="Luxury">Luxury</option>
+    <option value="Corporate">Corporate</option>
+    <option value="Botanical">Botanical</option>
+    <option value="Bauhaus">Bauhaus</option>
+    <option value="Tech">Tech</option>
+    <option value="Heritage">Heritage</option>
+    <option value="Modern">Modern</option>
+  </param>
+  <param name="drop_layout" type="optiongroup" appearance="combo" gui-text="Sistem Drop Seamless:">
+    <option value="Full-Drop">Full-Drop</option>
+    <option value="Half-Drop">Half-Drop</option>
+    <option value="Half-Brick">Half-Brick</option>
+    <option value="Hexagonal/Diamond">Hexagonal/Diamond</option>
+    <option value="Mirror/Kaleidoscope">Mirror/Kaleidoscope</option>
+    <option value="random">Acak 5 Sistem</option>
+  </param>
+  <param name="count" type="optiongroup" appearance="combo" gui-text="Jumlah Desain Batch:">
+    <option value="5">5 Desain</option>
+    <option value="10">10 Desain</option>
+    <option value="25">25 Desain</option>
+    <option value="50">50 Desain</option>
+    <option value="100">100 Desain</option>
+    <option value="250">250 Desain</option>
+    <option value="500">500 Desain</option>
+  </param>
+  <param name="fmt_svg" type="bool" gui-text="Ekspor SVG (Artboard 1:1 Inkscape)">true</param>
+  <param name="fmt_eps" type="bool" gui-text="Ekspor EPS (EPSF-3.0 Microstock)">true</param>
+  <param name="fmt_jpg" type="bool" gui-text="Ekspor JPG (Resolusi Penuh Agensi)">true</param>
+  <param name="make_zip" type="bool" gui-text="Bungkus Semua Hasil + manifest.csv ke File ZIP">true</param>
+  <param name="gradient_mode" type="optiongroup" appearance="combo" gui-text="Mode Gradasi EPS:">
+    <option value="level3">PS Level 3 (shfill Default)</option>
+    <option value="level2">PS Level 2 / EPS 10 Fallback</option>
+  </param>
+  <param name="cpu_mode" type="optiongroup" appearance="combo" gui-text="Mode Kinerja CPU:">
+    <option value="eco">Mode Hemat (Laptop Adem)</option>
+    <option value="fast">Mode Cepat</option>
+  </param>
+  <param name="presentation" type="bool" gui-text="Aktifkan Mode Presentasi (Copy-Space 65-75%)">false</param>
+  <param name="text_mode" type="optiongroup" appearance="combo" gui-text="Mode Teks Template:">
+    <option value="blank">Mode Blank / Dummy Bars (0 Huruf)</option>
+    <option value="outlined">Mode Placeholder Outlined (Kurva Path)</option>
+  </param>
+  <param name="output_dir" type="string" gui-text="Folder Output (kosongkan = default ~/inkforge-studio/output):"></param>
+  <effect needs-live-preview="false">
+    <object-type>all</object-type>
+    <effects-menu>
+      <submenu name="InkForge Studio"/>
+    </effects-menu>
+  </effect>
+  <script>
+    <command location="inx" interpreter="python">inkforge_batch_zip.py</command>
+  </script>
+</inkscape-extension>

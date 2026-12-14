@@ -39,8 +39,10 @@ from .preflight import audit_eps_string, audit_scene_document, audit_svg_string
 from .profiles import (
     enhance_document_for_freepik,
     get_artboard_pt,
+    get_design_space_pt,
     get_pixel_dimensions,
     get_profile,
+    scale_document_to_artboard,
 )
 from .registry import DesignRegistry, plan_round_robin_items
 from .scene import SceneDocument
@@ -134,9 +136,9 @@ def generate_single_design(
     if req.harmonic_variant:
         pal = generate_harmonic_variant(pal, rng)
 
-    # Resolve artboard dimensions (1:1 pt)
-    w_pt, h_pt = get_artboard_pt(req.ratio)
-    doc = SceneDocument(width=w_pt, height=h_pt)
+    # 1. Build in canonical design working space so all 128 concepts retain balanced proportions
+    w_design, h_design = get_design_space_pt(req.ratio)
+    doc = SceneDocument(width=w_design, height=h_design)
     light = LightVector(angle_deg=rng.choice([125.0, 135.0, 145.0]), elevation=0.65)
 
     ctx = GenerationContext(
@@ -189,6 +191,12 @@ def generate_single_design(
 
     # Exact Artboard Clipping (0 <clipPath>), closed fill paths, optional Shapely stroke expansion, dedup
     normalize_and_clip_document(doc, expand_strokes=req.expand_strokes)
+
+    # 2. Scale uniformly to exact per-agency artboard dimensions (1:1 identical across Tool, Inkscape, SVG, EPS, JPG!)
+    target_w, target_h = get_artboard_pt(req.ratio, req.agency_profile)
+    scale_document_to_artboard(doc, target_w, target_h)
+    doc.metadata["agency_profile"] = req.agency_profile
+    doc.metadata["artboard_px"] = [int(round(target_w)), int(round(target_h))]
 
     # Build clean SVG string & verify preflight
     svg_str = export_svg_string(doc, include_inkscape_ns=True)

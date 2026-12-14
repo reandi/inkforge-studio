@@ -51,6 +51,8 @@ copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_studio.inx" "%INK_EXT%\" >nu
 copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_studio.py" "%INK_EXT%\" >nul
 copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_quick_canvas.inx" "%INK_EXT%\" >nul
 copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_quick_canvas.py" "%INK_EXT%\" >nul
+copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_batch_zip.inx" "%INK_EXT%\" >nul
+copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_batch_zip.py" "%INK_EXT%\" >nul
 copy /Y "%PROJECT_DIR%\inkscape_extensions\inkforge_config.json" "%INK_EXT%\" >nul
 
 echo.
@@ -62,7 +64,7 @@ echo Folder Inkscape : %INK_EXT%
 echo.
 echo Tutup dan buka kembali Inkscape, lalu klik:
 echo   Extensions ^> InkForge Studio ^> Buka InkForge Studio
-echo   atau:
 echo   Extensions ^> InkForge Studio ^> Generate Cepat ke Kanvas
+echo   Extensions ^> InkForge Studio ^> Ekspor Batch Massal (EPS, JPG, SVG + ZIP)
 echo.
 pause

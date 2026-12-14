@@ -99,6 +99,7 @@
           <select id="sel-profile"></select>
         </label>
         <p class="hint" id="profile-desc"></p>
+        <div class="dim-badge" id="live-artboard-badge">Artboard &amp; JPG: 5200 × 2925 px (15.21 MP) • 1:1 Inkscape</div>
 
         <div class="two-col">
           <label class="field">
@@ -135,7 +136,7 @@
         <h3>4. Produksi Batch &amp; Kinerja CPU</h3>
         <div class="two-col">
           <label class="field">
-            <span>Ukuran Batch</span>
+            <span>Ukuran Batch (= Jumlah Pratinjau)</span>
             <select id="sel-batchsize"></select>
           </label>
           <label class="field">
@@ -159,7 +160,7 @@
           <label><input type="checkbox" id="fmt-svg" checked /> SVG</label>
           <label><input type="checkbox" id="fmt-eps" checked /> EPS</label>
           <label><input type="checkbox" id="fmt-jpg" checked /> JPG</label>
-          <label><input type="checkbox" id="fmt-zip" /> ZIP</label>
+          <label><input type="checkbox" id="fmt-zip" checked /> ZIP</label>
         </div>
         <label class="check-row">
           <input type="checkbox" id="chk-expand-strokes" />
@@ -168,7 +169,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <button id="btn-gen-preview" class="btn btn-primary btn-full">Buat Pratinjau Galeri (8 Desain)</button>
+        <button id="btn-gen-preview" class="btn btn-primary btn-full">Buat Pratinjau Galeri (10 Desain)</button>
         <button id="btn-export-batch" class="btn btn-accent btn-full">Ekspor Batch Massal</button>
       </div>
     </aside>
@@ -194,8 +195,8 @@
 
         <div class="workspace-header">
           <div>
-            <h2>Galeri Pra-Kurasi Cepat</h2>
-            <p class="muted">Periksa kualitas visual, uji seamless 2x2/3x3, blokir permanen desain kurang cocok, atau buka langsung di Inkscape.</p>
+            <h2>Galeri Pra-Kurasi Cepat <span class="pill" id="gallery-count-pill">0 Desain</span></h2>
+            <p class="muted">Jumlah kartu mengikuti Ukuran Batch (10–500) dengan lazy-loading ringan agar tetap adem di laptop.</p>
           </div>
           <div class="workspace-actions">
             <button id="btn-export-curated" class="btn btn-primary">Ekspor Galeri Terkurasi Ini</button>

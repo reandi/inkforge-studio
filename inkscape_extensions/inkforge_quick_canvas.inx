@@ -2,8 +2,24 @@
 <inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
   <name>Generate Cepat ke Kanvas</name>
   <id>org.inkforge.studio.quickcanvas</id>
+  <param name="agency_profile" type="optiongroup" appearance="combo" gui-text="Profil Agensi (Ukuran Artboard 1:1):">
+    <option value="universal">Universal Multi-Agency (5200x2925 / 4000x4000)</option>
+    <option value="shutterstock">Shutterstock (4800x2700 / 4000x4000)</option>
+    <option value="adobe_stock">Adobe Stock (5760x3240 / 4500x4500)</option>
+    <option value="vecteezy">Vecteezy (4480x2520 / 3600x3600)</option>
+    <option value="freepik">Freepik (6000x3375 / 5000x5000)</option>
+    <option value="istock">iStock / Getty (4160x2340 / 3200x3200)</option>
+    <option value="dreamstime">Dreamstime (4608x2592 / 3800x3800)</option>
+  </param>
+  <param name="ratio" type="optiongroup" appearance="combo" gui-text="Rasio Aspek:">
+    <option value="16:9">16:9 (Landscape)</option>
+    <option value="3:2">3:2 (Classic)</option>
+    <option value="1:1">1:1 (Square / Pattern)</option>
+    <option value="9:16">9:16 (Story / Vertical)</option>
+    <option value="2:3">2:3 (Poster / Portrait)</option>
+  </param>
   <param name="concept" type="optiongroup" appearance="combo" gui-text="Konsep Vektor:">
-    <option value="random">Acak dari 128+ Konsep</option>
+    <option value="random">Acak dari 128 Konsep</option>
     <option value="p1_ab_01">Abstrak: Reaction-Diffusion Marmer</option>
     <option value="p1_ab_02">Abstrak: Wave Mesh Sutra Bezier</option>
     <option value="p1_ab_03">Abstrak: 3D Papercut Berlapis</option>
@@ -39,13 +55,6 @@
     <option value="Tech">Tech</option>
     <option value="Heritage">Heritage</option>
     <option value="Modern">Modern</option>
-  </param>
-  <param name="ratio" type="optiongroup" appearance="combo" gui-text="Rasio Aspek:">
-    <option value="16:9">16:9 (Landscape)</option>
-    <option value="3:2">3:2 (Classic)</option>
-    <option value="1:1">1:1 (Square / Pattern)</option>
-    <option value="9:16">9:16 (Story / Vertical)</option>
-    <option value="2:3">2:3 (Poster / Portrait)</option>
   </param>
   <param name="drop_layout" type="optiongroup" appearance="combo" gui-text="Drop Layout (Pattern Seamless):">
     <option value="Full-Drop">Full-Drop</option>

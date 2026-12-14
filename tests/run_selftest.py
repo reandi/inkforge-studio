@@ -392,23 +392,81 @@ def run_all_tests() -> Dict[str, Any]:
         )
 
     # ------------------------------------------------------------------
-    # 8. Thin Inkscape Quick-Canvas Wrapper End-to-End Test
+    # 8. Thin Inkscape Quick-Canvas Wrapper (1:1 Agency Artboard Parity)
     # ------------------------------------------------------------------
     wrapper_py = PROJECT_ROOT / "inkscape_extensions" / "inkforge_quick_canvas.py"
     proc_w = subprocess.run(
-        [sys.executable, str(wrapper_py), "--concept=p1_mg_03", "--style=editorial_flat", "--ratio=1:1"],
+        [sys.executable, str(wrapper_py), "--agency-profile=adobe_stock", "--concept=p1_mg_03", "--style=editorial_flat", "--ratio=16:9"],
         capture_output=True,
         text=True,
         timeout=30,
     )
     wrapper_svg = proc_w.stdout
     w_qa = audit_svg_string(wrapper_svg)
-    wrapper_ok = proc_w.returncode == 0 and w_qa.passed and 'inkscape:groupmode="layer"' in wrapper_svg
-    record(
-        "8_inkscape_thin_wrapper_quick_canvas",
-        wrapper_ok,
-        f"ExitCode={proc_w.returncode}, SVGBytes={len(wrapper_svg)}, QA={w_qa.passed}",
+    wrapper_ok = (
+        proc_w.returncode == 0
+        and w_qa.passed
+        and 'inkscape:groupmode="layer"' in wrapper_svg
+        and 'width="5760px" height="3240px" viewBox="0 0 5760 3240"' in wrapper_svg
+        and 'inkscape:document-units="px"' in wrapper_svg
     )
+    record(
+        "8_inkscape_quick_canvas_1to1_agency_artboard",
+        wrapper_ok,
+        f"ExitCode={proc_w.returncode}, AdobeStock16x9Exact5760x3240={wrapper_ok}, SVGBytes={len(wrapper_svg)}",
+    )
+
+    # ------------------------------------------------------------------
+    # 9. All 7 Agencies Distinct Artboard Sizes (SVG == EPS == JPG == Inkscape)
+    # ------------------------------------------------------------------
+    agency_sizes_169 = set()
+    agency_parity_ok = True
+    for pid, prof in AGENCY_PROFILES.items():
+        ew, eh = prof.resolutions["16:9"]
+        agency_sizes_169.add((ew, eh))
+        d_ag = generate_single_design(DesignRequest(concept_id="p1_pr_01", agency_profile=pid, ratio="16:9", seed=7100), seq_num=1)
+        eps_ag = export_eps_string(d_ag.doc, gradient_mode="level3")
+        if not (
+            int(round(d_ag.doc.width)) == ew
+            and int(round(d_ag.doc.height)) == eh
+            and f'width="{ew}px" height="{eh}px" viewBox="0 0 {ew} {eh}"' in d_ag.svg_string
+            and f"%%BoundingBox: 0 0 {ew} {eh}" in eps_ag
+        ):
+            agency_parity_ok = False
+    distinct_ok = len(agency_sizes_169) == 7 and agency_parity_ok
+    record(
+        "9_all_7_agencies_distinct_1to1_artboard_parity",
+        distinct_ok,
+        f"Distinct16x9Sizes={len(agency_sizes_169)}/7, AllMatchSVG_EPS_Inkscape={agency_parity_ok}",
+    )
+
+    # ------------------------------------------------------------------
+    # 10. Inkscape Mass Batch-ZIP Wrapper (EPS + JPG + SVG + ZIP) & Standalone HTML
+    # ------------------------------------------------------------------
+    with tempfile.TemporaryDirectory(prefix="inkforge_inkzip_") as tmp:
+        bz_py = PROJECT_ROOT / "inkscape_extensions" / "inkforge_batch_zip.py"
+        proc_bz = subprocess.run(
+            [
+                sys.executable, str(bz_py),
+                "--agency-profile=shutterstock", "--ratio=1:1", "--mode=pilar3",
+                "--count=2", "--fmt-svg=true", "--fmt-eps=true", "--fmt-jpg=true",
+                "--make-zip=true", f"--output-dir={tmp}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        zips = list(Path(tmp).rglob("*.zip"))
+        svgs = list(Path(tmp).rglob("*.svg"))
+        epss = list(Path(tmp).rglob("*.eps"))
+        jpgs = list(Path(tmp).rglob("*.jpg"))
+        html_ok = (PROJECT_ROOT / "inkforge_studio.html").exists() and (PROJECT_ROOT / "inkforge_studio.html").stat().st_size > 10000
+        bz_ok = proc_bz.returncode == 0 and len(zips) == 1 and len(svgs) == 2 and len(epss) == 2 and len(jpgs) == 2 and html_ok
+        record(
+            "10_inkscape_batch_zip_and_standalone_html",
+            bz_ok,
+            f"Exit={proc_bz.returncode}, ZIP={len(zips)}, SVG={len(svgs)}, EPS={len(epss)}, JPG={len(jpgs)}, StandaloneHTML={html_ok}",
+        )
 
     elapsed = round(time.time() - t0, 2)
     return {

@@ -54,12 +54,18 @@ def export_svg_string(doc: SceneDocument, include_inkscape_ns: bool = True) -> s
         lines.append(
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
-            f'width="{w_s}pt" height="{h_s}pt" viewBox="0 0 {w_s} {h_s}" version="1.1">'
+            f'xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" '
+            f'width="{w_s}px" height="{h_s}px" viewBox="0 0 {w_s} {h_s}" version="1.1">'
+        )
+        lines.append(
+            '  <sodipodi:namedview id="namedview_inkforge" '
+            'inkscape:document-units="px" units="px" '
+            'pagecolor="#ffffff" bordercolor="#666666"/>'
         )
     else:
         lines.append(
             f'<svg xmlns="http://www.w3.org/2000/svg" '
-            f'width="{w_s}pt" height="{h_s}pt" viewBox="0 0 {w_s} {h_s}" version="1.1">'
+            f'width="{w_s}px" height="{h_s}px" viewBox="0 0 {w_s} {h_s}" version="1.1">'
         )
 
     gradients = doc.all_gradients()

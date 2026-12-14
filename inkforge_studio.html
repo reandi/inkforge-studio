@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>InkForge Studio HTML — Pabrik Vektor Prosedural 100% Offline (SVG + EPS + JPG + ZIP)</title>
+<style>
+:root[data-theme="dark"]{--bg:#0f1218;--surface:#171c26;--surface-2:#1f2633;--border:#2b3547;--text:#eef2f8;--muted:#98a4b8;--primary:#4f8cff;--accent:#e5a93c;--danger:#e25555;--ok:#38c172}
+:root[data-theme="light"]{--bg:#f3f5f9;--surface:#ffffff;--surface-2:#eef1f7;--border:#d8dfeb;--text:#161b26;--muted:#5b667a;--primary:#2563eb;--accent:#d97706;--danger:#dc2626;--ok:#16a34a}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;font-weight:800;display:grid;place-items:center}
+.brand h1{margin:0;font-size:17px;line-height:1.1}
+.sub{font-size:11.5px;color:var(--muted)}
+.top-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:330px 1fr;min-height:calc(100vh - 61px)}
+@media(max-width:920px){.layout{grid-template-columns:1fr}}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:14px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.sec{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:8px}
+.sec h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.field span{color:var(--muted);font-weight:500}
+select,input[type="text"]{width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12.5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chk{display:flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer}
+.fmts{display:flex;gap:12px;font-size:12.5px;padding:3px 0}
+.dim-badge{font-size:11.5px;font-weight:700;padding:6px 9px;border-radius:7px;background:rgba(79,140,255,.15);border:1px solid var(--primary);line-height:1.35}
+.hint{margin:0;font-size:11px;color:var(--muted);line-height:1.35}
+.btn{border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;font-size:12.5px}
+.btn:hover{opacity:.92}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-accent{background:var(--accent);color:#111;border-color:var(--accent)}
+.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn-sm{padding:5px 8px;font-size:11.5px}
+.btn-full{width:100%}
+.workspace{padding:18px;overflow-y:auto}
+.ws-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ws-head h2{margin:0;font-size:19px}
+.muted{color:var(--muted);margin:3px 0 0;font-size:12.5px}
+.pill{background:var(--surface-2);border:1px solid var(--border);padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.prog-bar{background:var(--surface);border:1px solid var(--primary);border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;flex-direction:column;gap:7px}
+.track{height:9px;background:var(--surface-2);border-radius:5px;overflow:hidden}
+.fill{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .15s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:14px}
+.empty{grid-column:1/-1;text-align:center;padding:56px 20px;background:var(--surface);border:1px dashed var(--border);border-radius:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:11px;overflow:hidden;display:flex;flex-direction:column}
+.thumb-wrap{position:relative;aspect-ratio:16/10;background:#101319;display:flex;align-items:center;justify-content:center;cursor:zoom-in;overflow:hidden}
+.thumb-wrap svg{width:100%;height:100%;display:block}
+.skel{width:100%;height:100%;background:linear-gradient(90deg,rgba(255,255,255,.03) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.03) 75%);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.cnum{position:absolute;top:6px;left:6px;font-size:10.5px;font-weight:700;background:rgba(15,18,24,.78);color:#fff;padding:2px 6px;border-radius:5px}
+.csbox{position:absolute;left:6%;top:12%;width:64%;height:76%;border:2px dashed #38c172;background:rgba(56,193,114,.14);pointer-events:none;display:none}
+body.show-cs .csbox{display:block}
+.cbody{padding:10px;display:flex;flex-direction:column;gap:5px}
+.ctitle{font-weight:700;font-size:13px}
+.cmeta{display:flex;flex-wrap:wrap;gap:5px;font-size:11px;color:var(--muted);align-items:center}
+.sw{width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.2);display:inline-block}
+.cacts{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:0 10px 10px}
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center}
+.mbk{position:absolute;inset:0;background:rgba(0,0,0,.74)}
+.mcard{position:relative;width:min(92vw,1080px);max-height:90vh;background:var(--surface);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 15px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.mstage{flex:1;padding:14px;background:#0d1016;overflow:auto;display:flex;align-items:center;justify-content:center;min-height:420px}
+.mstage svg,.mstage canvas{max-width:100%;max-height:72vh;border-radius:6px;background:#fff}
+.tile-grid{display:grid;gap:0;max-width:680px;width:100%}
+.tile-grid svg{width:100%;height:auto;display:block;border-radius:0}
+.toast{position:fixed;bottom:18px;right:18px;z-index:90;background:var(--surface);color:var(--text);border:1px solid var(--primary);padding:11px 15px;border-radius:9px;box-shadow:0 8px 26px rgba(0,0,0,.4);font-size:12.5px;max-width:420px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">IF</div>
+    <div>
+      <h1>InkForge Studio — Standalone HTML</h1>
+      <div class="sub">100% Offline &bull; Tanpa Server &bull; 0% AI &bull; Artboard 1:1 Inkscape &bull; Ekspor Massal SVG + EPS + JPG + ZIP</div>
+    </div>
+  </div>
+  <div class="top-acts">
+    <span class="pill" id="locked-pill">Anti-Duplikat: 0 Terkunci</span>
+    <label class="chk pill"><input type="checkbox" id="chk-cs-overlay" /> Overlay Copy-Space</label>
+    <button class="btn btn-sm" id="btn-theme">Mode Terang</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <div class="sec">
+      <h3>1. Katalog Konsep (3 Pilar)</h3>
+      <label class="field">
+        <span>Mode Pemilihan</span>
+        <select id="sel-mode">
+          <option value="round_robin" selected>Campur Merata Anti-Similars (Semua Pilar)</option>
+          <option value="pilar1">Pilar 1: Visual &amp; Presentasi</option>
+          <option value="pilar2">Pilar 2: Template Grid 12 Kolom</option>
+          <option value="pilar3">Pilar 3: Pattern Seamless (5 Drop)</option>
+          <option value="single">Pilih Konsep Spesifik</option>
+        </select>
+      </label>
+      <label class="field hidden" id="wrap-concept">
+        <span>Konsep Spesifik</span>
+        <select id="sel-concept"></select>
+      </label>
+    </div>
+
+    <div class="sec">
+      <h3>2. Stylizer &amp; Palet OKLCH</h3>
+      <label class="field">
+        <span>Stylizer</span>
+        <select id="sel-style">
+          <option value="random">Acak Merata (5 Stylizer)</option>
+          <option value="editorial_flat" selected>Editorial Flat &amp; Two-Tone</option>
+          <option value="papercut_3d">3D Layered Papercut</option>
+          <option value="woodcut_engraving">Woodcut / Ink Engraving</option>
+          <option value="risograph_halftone">Risograph / Halftone Editorial</option>
+          <option value="luxury_gold_foil">Luxury Gold Foil &amp; Line-Art</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Palet Editorial (60-30-10)</span>
+        <select id="sel-palette">
+          <option value="random">Acak dari 14 Palet Editorial</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="sec">
+      <h3>3. Profil Agensi &amp; Artboard 1:1 Inkscape</h3>
+      <label class="field">
+        <span>Profil Agensi Microstock</span>
+        <select id="sel-agency"></select>
+      </label>
+      <div class="dim-badge" id="dim-badge">Artboard &amp; JPG: 5200 × 2925 px (15.21 MP)</div>
+      <div class="two">
+        <label class="field">
+          <span>Rasio Aspek</span>
+          <select id="sel-ratio">
+            <option value="16:9">16:9</option>
+            <option value="3:2">3:2</option>
+            <option value="1:1">1:1</option>
+            <option value="9:16">9:16</option>
+            <option value="2:3">2:3</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Drop Seamless</span>
+          <select id="sel-drop">
+            <option value="Full-Drop">Full-Drop</option>
+            <option value="Half-Drop">Half-Drop</option>
+            <option value="Half-Brick">Half-Brick</option>
+            <option value="Hexagonal/Diamond">Hexagonal/Diamond</option>
+            <option value="Mirror/Kaleidoscope">Mirror/Kaleidoscope</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk"><input type="checkbox" id="chk-pres" /> Mode Presentasi (Copy-Space 65–75%)</label>
+    </div>
+
+    <div class="sec">
+      <h3>4. Ukuran Batch (= Jumlah Pratinjau)</h3>
+      <label class="field">
+        <span>Jumlah Desain (10 – 500, Lazy Ringan)</span>
+        <select id="sel-batch">
+          <option value="10" selected>10 Desain</option>
+          <option value="25">25 Desain</option>
+          <option value="50">50 Desain</option>
+          <option value="100">100 Desain</option>
+          <option value="250">250 Desain</option>
+          <option value="500">500 Desain</option>
+        </select>
+      </label>
+      <div class="fmts">
+        <label><input type="checkbox" id="f-svg" checked /> SVG</label>
+        <label><input type="checkbox" id="f-eps" checked /> EPS</label>
+        <label><input type="checkbox" id="f-jpg" checked /> JPG</label>
+      </div>
+      <p class="hint">JPG diekspor pada resolusi penuh sesuai agensi yang dipilih; SVG &amp; EPS menggunakan ukuran artboard 1:1 identik dengan Inkscape.</p>
+    </div>
+
+    <button id="btn-preview" class="btn btn-primary btn-full">Buat Pratinjau Galeri (10 Desain)</button>
+    <button id="btn-export-zip" class="btn btn-accent btn-full">Unduh Batch ZIP (SVG + EPS + JPG)</button>
+  </aside>
+
+  <section class="workspace">
+    <div id="prog-bar" class="prog-bar hidden">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px">
+        <strong id="prog-title">Mengekspor Batch ke ZIP...</strong>
+        <span id="prog-sub">0 / 0</span>
+      </div>
+      <div class="track"><div id="prog-fill" class="fill"></div></div>
+    </div>
+
+    <div class="ws-head">
+      <div>
+        <h2>Galeri Pra-Kurasi <span class="pill" id="count-pill">0 Desain</span></h2>
+        <p class="muted">Jumlah pratinjau selalu sama persis dengan Ukuran Batch (10–500) menggunakan lazy-render agar tetap ringan di Lubuntu.</p>
+      </div>
+      <button id="btn-reset-locks" class="btn btn-sm">Reset Kunci Lokal</button>
+    </div>
+
+    <div id="grid" class="grid">
+      <div class="empty">
+        <h3>InkForge Studio HTML Siap Digunakan 100% Offline</h3>
+        <p class="muted">Pilih Profil Agensi &amp; Ukuran Batch (10–500), lalu klik <strong>Buat Pratinjau Galeri</strong> atau langsung <strong>Unduh Batch ZIP</strong>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="mbk" id="m-close-bg"></div>
+  <div class="mcard">
+    <div class="mhead">
+      <div>
+        <strong id="m-title">Inspeksi Vektor</strong>
+        <div id="m-meta" class="muted"></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" id="m-1x">1x Vektor</button>
+        <button class="btn btn-sm" id="m-2x">Uji 2×2</button>
+        <button class="btn btn-sm" id="m-3x">Uji 3×3</button>
+        <button class="btn btn-sm btn-primary" id="m-dl-svg">Unduh SVG</button>
+        <button class="btn btn-sm btn-primary" id="m-dl-eps">Unduh EPS</button>
+        <button class="btn btn-sm btn-accent" id="m-dl-jpg">Unduh JPG</button>
+        <button class="btn btn-sm btn-danger" id="m-close">Tutup</button>
+      </div>
+    </div>
+    <div id="m-stage" class="mstage"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(() => {
+  // 1. EXACT 7 MICROSTOCK AGENCY PROFILES (1:1 identical with Python engine & Inkscape)
+  const AGENCIES = {
+    universal:   { name: "Universal Multi-Agency (15.2–16 MP)", res: {"16:9":[5200,2925],"3:2":[4800,3200],"1:1":[4000,4000],"9:16":[2925,5200],"2:3":[3200,4800]} },
+    shutterstock:{ name: "Shutterstock (4–25 MP)",              res: {"16:9":[4800,2700],"3:2":[4500,3000],"1:1":[4000,4000],"9:16":[2700,4800],"2:3":[3000,4500]} },
+    adobe_stock: { name: "Adobe Stock (15–65 MP)",              res: {"16:9":[5760,3240],"3:2":[5400,3600],"1:1":[4500,4500],"9:16":[3240,5760],"2:3":[3600,5400]} },
+    vecteezy:    { name: "Vecteezy (4–25 MP)",                  res: {"16:9":[4480,2520],"3:2":[4200,2800],"1:1":[3600,3600],"9:16":[2520,4480],"2:3":[2800,4200]} },
+    freepik:     { name: "Freepik (4–100 MP, EPS>=0.5MB)",      res: {"16:9":[6000,3375],"3:2":[6000,4000],"1:1":[5000,5000],"9:16":[3375,6000],"2:3":[4000,6000]} },
+    istock:      { name: "iStock / Getty (Min 1900x2800)",      res: {"16:9":[4160,2340],"3:2":[3900,2600],"1:1":[3200,3200],"9:16":[2340,4160],"2:3":[2600,3900]} },
+    dreamstime:  { name: "Dreamstime (3–70 MP)",                res: {"16:9":[4608,2592],"3:2":[4350,2900],"1:1":[3800,3800],"9:16":[2592,4608],"2:3":[2900,4350]} }
+  };
+
+  // 2. 14 CURATED EDITORIAL PALETTES (60-30-10 solid hex, 0 opacity)
+  const PALETTES = [
+    {name:"Obsidian Gold",bg:"#12151C",surf:"#1D222D",prim:"#C9A24B",sec:"#8C6D32",acc:"#E8C872",ink:"#F2EDE2"},
+    {name:"Champagne Marble",bg:"#F6F2EA",surf:"#E9E1D3",prim:"#4B3F33",sec:"#9D8569",acc:"#C49A45",ink:"#221C16"},
+    {name:"Emerald Velvet",bg:"#102721",surf:"#1A3A31",prim:"#4E9A81",sec:"#C9A451",acc:"#E5C675",ink:"#F2F5F0"},
+    {name:"Executive Slate",bg:"#F7F9FC",surf:"#E8EEF6",prim:"#2D4B7A",sec:"#5D7FAF",acc:"#1F9AB8",ink:"#1A2233"},
+    {name:"Boardroom Navy",bg:"#131E36",surf:"#1E2E52",prim:"#4D83D6",sec:"#7FB4D9",acc:"#E2AA43",ink:"#F4F6FA"},
+    {name:"Sage Herbarium",bg:"#F2F4EC",surf:"#E4E8D9",prim:"#4A6E53",sec:"#7E9B81",acc:"#BD7542",ink:"#1F2D22"},
+    {name:"Terracotta Olive",bg:"#F5EFE7",surf:"#E7DBC9",prim:"#B45D3A",sec:"#586D4A",acc:"#D49C45",ink:"#291D16"},
+    {name:"Bauhaus Primary",bg:"#F4F0E6",surf:"#E6DFCF",prim:"#C73B2B",sec:"#26529A",acc:"#E0AD2B",ink:"#16181E"},
+    {name:"Cyber Telemetry",bg:"#0F1522",surf:"#182235",prim:"#34B6D6",sec:"#6A67D6",acc:"#4CD9A4",ink:"#EBF4F8"},
+    {name:"Blueprint Cyan",bg:"#183668",surf:"#234785",prim:"#9FC8E8",sec:"#6BA3D9",acc:"#E7C254",ink:"#F5FAFF"},
+    {name:"Sogan Keraton",bg:"#F2E9DB",surf:"#E3D3BA",prim:"#5B3A24",sec:"#9E6F3A",acc:"#243554",ink:"#23170F"},
+    {name:"Indigo Shibori",bg:"#F5F6F8",surf:"#E1E7F2",prim:"#223A6B",sec:"#4C6FA8",acc:"#C86A42",ink:"#16223D"},
+    {name:"Aurora Mist",bg:"#161529",surf:"#23213F",prim:"#47C4B4",sec:"#C46CC2",acc:"#E5C85E",ink:"#F2F4FA"},
+    {name:"Blush Editorial",bg:"#F9F1EE",surf:"#EFE0DA",prim:"#A65B5B",sec:"#C9947A",acc:"#417A6E",ink:"#2C1A19"}
+  ];
+
+  // 3. PROCEDURAL CONCEPTS ACROSS ALL 3 PILLARS
+  const CONCEPTS = [
+    {id:"wave_mesh",    name:"Wave Mesh Sutra Bézier",        pillar:"pilar1", slug:"silk-bezier-wave-mesh",      seamless:false},
+    {id:"papercut",     name:"3D Papercut Berlapis Solid",    pillar:"pilar1", slug:"3d-layered-papercut",        seamless:false},
+    {id:"crystal",      name:"Faceted Crystal Permata",       pillar:"pilar1", slug:"faceted-crystal-gem",        seamless:false},
+    {id:"bot_wreath",   name:"Botani Karangan Bunga Wreath",  pillar:"pilar1", slug:"circular-botanical-wreath",  seamless:false},
+    {id:"mandala",      name:"Mandala Simetri 12-Lipatan",    pillar:"pilar1", slug:"sacred-symmetry-mandala",    seamless:false},
+    {id:"guilloche",    name:"Guilloche Roset Uang Kertas",   pillar:"pilar1", slug:"banknote-guilloche-rosette", seamless:false},
+    {id:"bauhaus",      name:"Bauhaus Split-Grammar Poster",  pillar:"pilar1", slug:"bauhaus-split-grammar",      seamless:false},
+    {id:"archway",      name:"Lengkungan Koloni Archway",     pillar:"pilar1", slug:"modern-archway-colonnade",   seamless:false},
+    {id:"mountain_sun", name:"Gunung & Matahari Minimalis",   pillar:"pilar1", slug:"minimalist-mountain-sun",    seamless:false},
+    {id:"radar_hud",    name:"Radar Sci-Fi HUD Telemetri",    pillar:"pilar1", slug:"scifi-radar-hud",            seamless:false},
+    {id:"corp_diag",    name:"Presentasi Pita Diagonal",      pillar:"pilar1", slug:"corporate-diagonal-ribbons", seamless:false},
+    {id:"tpl_timeline", name:"Template Infografis Timeline",  pillar:"pilar2", slug:"infographic-timeline",       seamless:false},
+    {id:"tpl_cert",     name:"Template Sertifikat Guilloche", pillar:"pilar2", slug:"certificate-guilloche",      seamless:false},
+    {id:"tpl_poster",   name:"Template Poster Swiss Grid",    pillar:"pilar2", slug:"poster-swiss-grid",          seamless:false},
+    {id:"tpl_invite",   name:"Template Undangan Archway",     pillar:"pilar2", slug:"invitation-gold-archway",    seamless:false},
+    {id:"pat_artdeco",  name:"Seamless Art Deco Kipas",       pillar:"pilar3", slug:"seamless-art-deco-fan",      seamless:true},
+    {id:"pat_girih",    name:"Seamless Bintang Maroko Girih", pillar:"pilar3", slug:"seamless-moroccan-girih",    seamless:true},
+    {id:"pat_kawung",   name:"Seamless Batik Kawung",         pillar:"pilar3", slug:"seamless-batik-kawung",      seamless:true},
+    {id:"pat_terrazzo", name:"Seamless Terrazzo Anti-Tumpuk", pillar:"pilar3", slug:"seamless-terrazzo-poisson",  seamless:true},
+    {id:"pat_seigaiha", name:"Seamless Seigaiha Ombak",       pillar:"pilar3", slug:"seamless-seigaiha-waves",    seamless:true}
+  ];
+
+  // Deterministic PRNG (Mulberry32)
+  function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+  function hexToRgb(h){const s=h.replace("#","");return[parseInt(s.slice(0,2),16),parseInt(s.slice(2,4),16),parseInt(s.slice(4,6),16)]}
+  function rgbToHex(r,g,b){return"#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("").toUpperCase()}
+  function blend(fg,bg,a){const[fr,fgc,fb]=hexToRgb(fg),[br,bgc,bb]=hexToRgb(bg);return rgbToHex(fr*a+br*(1-a),fgc*a+bgc*(1-a),fb*a+bb*(1-a))}
+
+  // Lightweight Scene Graph -> emits BOTH 1:1 Inkscape SVG & EPSF-3.0 PostScript!
+  class Scene {
+    constructor(w, h) {
+      this.w = w; this.h = h;
+      this.layers = {"01_Background":[], "02_Main_Artwork":[], "03_Accents":[], "04_Placeholder":[]};
+    }
+    addPoly(pts, fill, stroke=null, sw=0, layer="02_Main_Artwork") {
+      if (pts.length < 3) return;
+      this.layers[layer].push({type:"poly", pts, fill, stroke, sw});
+    }
+    addLine(pts, stroke, sw=2, closed=false, layer="02_Main_Artwork") {
+      if (pts.length < 2) return;
+      this.layers[layer].push({type:"line", pts, fill:null, stroke, sw, closed});
+    }
+    addRect(x, y, rw, rh, fill, stroke=null, sw=0, layer="02_Main_Artwork") {
+      this.addPoly([[x,y],[x+rw,y],[x+rw,y+rh],[x,y+rh]], fill, stroke, sw, layer);
+    }
+    addCircle(cx, cy, r, fill, stroke=null, sw=0, layer="02_Main_Artwork", segs=28) {
+      const pts=[];
+      for(let i=0;i<segs;i++){const a=Math.PI*2*i/segs;pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}
+      this.addPoly(pts, fill, stroke, sw, layer);
+    }
+    scaleTo(tw, th) {
+      const sx = tw / this.w, sy = th / this.h, sa = 0.5*(sx+sy);
+      for (const l of Object.values(this.layers)) {
+        for (const el of l) {
+          el.pts = el.pts.map(([x,y]) => [Math.max(0,Math.min(tw, x*sx)), Math.max(0,Math.min(th, y*sy))]);
+          if (el.sw > 0) el.sw *= sa;
+        }
+      }
+      this.w = tw; this.h = th;
+    }
+    toSVG(forInkscape=true) {
+      const W = Math.round(this.w), H = Math.round(this.h);
+      const f = n => (+n.toFixed(2)).toString();
+      const lines = ['<?xml version="1.0" encoding="UTF-8"?>'];
+      if (forInkscape) {
+        lines.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="${W}px" height="${H}px" viewBox="0 0 ${W} ${H}" version="1.1">`);
+        lines.push(`  <sodipodi:namedview id="namedview_inkforge" inkscape:document-units="px" units="px" pagecolor="#ffffff" bordercolor="#666666"/>`);
+      } else {
+        lines.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" version="1.1">`);
+      }
+      for (const [lname, els] of Object.entries(this.layers)) {
+        if (!els.length) continue;
+        lines.push(forInkscape ? `  <g id="${lname}" inkscape:groupmode="layer" inkscape:label="${lname}">` : `  <g id="${lname}">`);
+        for (const el of els) {
+          let d = `M${f(el.pts[0][0])} ${f(el.pts[0][1])}`;
+          for (let i=1;i<el.pts.length;i++) d += ` L${f(el.pts[i][0])} ${f(el.pts[i][1])}`;
+          if (el.type === "poly" || el.closed) d += " Z";
+          const fillA = el.fill ? `fill="${el.fill}"` : `fill="none"`;
+          const strA = (el.stroke && el.sw > 0) ? `stroke="${el.stroke}" stroke-width="${f(el.sw)}" stroke-linecap="round" stroke-linejoin="round"` : `stroke="none"`;
+          lines.push(`    <path d="${d}" ${fillA} ${strA}/>`);
+        }
+        lines.push(`  </g>`);
+      }
+      lines.push(`</svg>`);
+      return lines.join("\n");
+    }
+    toEPS(title="InkForge Studio") {
+      const W = Math.round(this.w), H = Math.round(this.h);
+      const f = n => (+n.toFixed(2)).toString();
+      const psCol = hx => { const [r,g,b]=hexToRgb(hx); return `${(r/255).toFixed(4)} ${(g/255).toFixed(4)} ${(b/255).toFixed(4)}`; };
+      const out = [
+        "%!PS-Adobe-3.0 EPSF-3.0",
+        `%%BoundingBox: 0 0 ${W} ${H}`,
+        `%%HiResBoundingBox: 0.000 0.000 ${W}.000 ${H}.000`,
+        "%%Creator: InkForge Studio Standalone HTML 1.1",
+        `%%Title: ${title.replace(/[^\x20-\x7E]/g,"-")}`,
+        "%%DocumentData: Clean7Bit",
+        "%%LanguageLevel: 3",
+        "%%Pages: 1",
+        "%%EndComments",
+        "%%BeginProlog",
+        "/N { newpath } bind def /m { moveto } bind def /l { lineto } bind def",
+        "/h { closepath } bind def /F { fill } bind def /S { stroke } bind def",
+        "/C { setrgbcolor } bind def /W { setlinewidth } bind def",
+        "%%EndProlog",
+        "%%Page: 1 1",
+        "gsave",
+        `N 0 0 m ${W} 0 l ${W} ${H} l 0 ${H} l h clip N`
+      ];
+      for (const [lname, els] of Object.entries(this.layers)) {
+        if (!els.length) continue;
+        out.push(`% Layer: ${lname}`, "gsave");
+        for (const el of els) {
+          const emitPath = () => {
+            out.push("N", `${f(el.pts[0][0])} ${f(H - el.pts[0][1])} m`);
+            for (let i=1;i<el.pts.length;i++) out.push(`${f(el.pts[i][0])} ${f(H - el.pts[i][1])} l`);
+            if (el.type === "poly" || el.closed) out.push("h");
+          };
+          if (el.fill) { out.push(`${psCol(el.fill)} C`); emitPath(); out.push("F"); }
+          if (el.stroke && el.sw > 0) { out.push(`${psCol(el.stroke)} C ${f(el.sw)} W 1 setlinecap 1 setlinejoin`); emitPath(); out.push("S"); }
+        }
+        out.push("grestore");
+      }
+      out.push("grestore", "showpage", "%%Trailer", "%%EOF");
+      return out.join("\n") + "\n";
+    }
+  }
+
+  function dropPlacements(w, h, cols, rows, drop) {
+    if (drop === "Half-Drop" && cols % 2) cols++;
+    if (drop === "Half-Brick" && rows % 2) rows++;
+    if (drop === "Mirror/Kaleidoscope") { if (cols%2) cols++; if (rows%2) rows++; }
+    const cw = w/cols, ch = h/rows, out = [];
+    for (let r=0; r<rows; r++) for (let c=0; c<cols; c++) {
+      if (drop === "Hexagonal/Diamond") {
+        out.push([((c+0.25)*cw)%w, ((r+0.25)*ch)%h, 1, 1]);
+        out.push([((c+0.75)*cw)%w, ((r+0.75)*ch)%h, 1, 1]);
+      } else {
+        const xOff = (drop === "Half-Brick" && r%2) ? cw*0.5 : 0;
+        const yOff = (drop === "Half-Drop" && c%2) ? ch*0.5 : 0;
+        const fx = (drop === "Mirror/Kaleidoscope" && c%2) ? -1 : 1;
+        const fy = (drop === "Mirror/Kaleidoscope" && r%2) ? -1 : 1;
+        out.push([((c+0.5)*cw + xOff)%w, ((r+0.5)*ch + yOff)%h, fx, fy]);
+      }
+    }
+    return {out, cw, ch};
+  }
+  function addToroidalPoly(sc, pts, fill, stroke, sw, layer="02_Main_Artwork") {
+    const W=sc.w, H=sc.h;
+    for (const ox of [-W,0,W]) for (const oy of [-H,0,H]) {
+      const sh = pts.map(([x,y]) => [x+ox, y+oy]);
+      const xs = sh.map(p=>p[0]), ys = sh.map(p=>p[1]);
+      if (Math.max(...xs) < 0 || Math.min(...xs) > W || Math.max(...ys) < 0 || Math.min(...ys) > H) continue;
+      sc.addPoly(sh, fill, stroke, sw, layer);
+    }
+  }
+
+  function buildScene(slot) {
+    const designMap = {"16:9":[1600,900],"3:2":[1500,1000],"1:1":[1200,1200],"9:16":[900,1600],"2:3":[1000,1500]};
+    const [dw, dh] = designMap[slot.ratio] || [1600,900];
+    const sc = new Scene(dw, dh);
+    const rng = mulberry32(slot.seed);
+    const pal = slot.pal;
+    const W = dw, H = dh, M = Math.min(W, H);
+    sc.addRect(0, 0, W, H, pal.bg, null, 0, "01_Background");
+
+    const cid = slot.concept.id;
+    if (cid === "wave_mesh") {
+      const n = 22 + Math.floor(rng()*10), f1 = 1.2 + rng()*1.6, ph = rng()*6.28;
+      for (let i=0;i<n;i++) {
+        const t = i/(n-1), pts = [];
+        for (let s=0;s<=36;s++) {
+          const u = s/36;
+          pts.push([u*W, H*(0.2+0.6*t) + H*0.18*Math.sin(u*Math.PI*2*f1 + ph + t*2.4)*Math.sin(u*Math.PI)]);
+        }
+        sc.addLine(pts, blend(pal.primary, pal.accent, t), 1.4+2*Math.sin(t*Math.PI), false);
+      }
+    } else if (cid === "papercut") {
+      const layers = 7, ph = rng()*6.28;
+      for (let i=0;i<layers;i++) {
+        const t = (i+1)/(layers+1), y0 = H*(0.16+0.74*t), pts=[[0,H],[0,y0]];
+        for (let s=0;s<=28;s++) { const u=s/28; pts.push([u*W, y0 + H*0.07*Math.sin(u*6.28*(1.2+i*0.18)+ph+i)]); }
+        pts.push([W,H]);
+        const col = i===layers-1 ? pal.accent : blend(pal.primary, pal.bg, 0.22+0.72*t);
+        sc.addPoly(pts.map(([x,y])=>[x+6,y-7]), blend(pal.ink, pal.bg, 0.35), null, 0);
+        sc.addPoly(pts, col, null, 0);
+      }
+    } else if (cid === "crystal") {
+      const cols=7, rows=5, cw=W/cols, ch=H/rows, g=[];
+      for(let r=0;r<=rows;r++){const row=[];for(let c=0;c<=cols;c++){row.push([c*cw+(c>0&&c<cols?(rng()-.5)*cw*.6:0), r*ch+(r>0&&r<rows?(rng()-.5)*ch*.6:0)])}g.push(row)}
+      for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+        const col1=blend(pal.primary,pal.surf,(r+c)/(rows+cols)*0.7+0.25);
+        const col2=blend(pal.sec,pal.acc,(r*2+c)%5===0?0.65:0.15);
+        sc.addPoly([g[r][c],g[r][c+1],g[r+1][c+1]], col1, pal.bg, 1.2);
+        sc.addPoly([g[r][c],g[r+1][c+1],g[r+1][c]], col2, pal.bg, 1.2);
+      }
+    } else if (cid === "bot_wreath") {
+      const cx=W/2, cy=H/2, R=M*0.33, n=22;
+      sc.addCircle(cx, cy, R, null, pal.ink, 2.4, "02_Main_Artwork", 48);
+      for(let i=0;i<n;i++){
+        const a=Math.PI*2*i/n, px=cx+R*Math.cos(a), py=cy+R*Math.sin(a), ta=a+Math.PI/2;
+        for (const side of [-0.45, 0.45]) {
+          const la=ta+side, L=R*0.24, pts=[];
+          for(let k=0;k<=8;k++){const t=k/8, w=Math.sin(t*Math.PI)*L*0.24; pts.push([px+t*L*Math.cos(la)-w*Math.sin(la), py+t*L*Math.sin(la)+w*Math.cos(la)])}
+          for(let k=7;k>=1;k--){const t=k/8, w=Math.sin(t*Math.PI)*L*0.24; pts.push([px+t*L*Math.cos(la)+w*Math.sin(la), py+t*L*Math.sin(la)-w*Math.cos(la)])}
+          sc.addPoly(pts, i%2===0?pal.prim:pal.sec, null, 0);
+        }
+      }
+    } else if (cid === "mandala") {
+      const cx=W/2, cy=H/2, R=M*0.42, folds=12;
+      for (const [rf, col] of [[0.92,pal.surf],[0.76,pal.prim],[0.55,pal.sec],[0.34,pal.acc]]) {
+        const rr = R*rf;
+        for (let k=0;k<folds;k++) {
+          const a = Math.PI*2*k/folds, da = Math.PI/folds*0.72;
+          sc.addPoly([[cx,cy],[cx+rr*.72*Math.cos(a-da),cy+rr*.72*Math.sin(a-da)],[cx+rr*Math.cos(a),cy+rr*Math.sin(a)],[cx+rr*.72*Math.cos(a+da),cy+rr*.72*Math.sin(a+da)]], col, pal.ink, 1.4);
+        }
+      }
+      sc.addCircle(cx, cy, R*0.11, pal.acc, pal.ink, 2.0, "03_Accents");
+    } else if (cid === "guilloche") {
+      const cx=W/2, cy=H/2, R=M*0.35, lobes=16;
+      for(let i=0;i<12;i++){
+        const t=i/11, br=R*(0.55+0.45*t), pts=[];
+        for(let s=0;s<180;s++){const a=Math.PI*2*s/180, r=br+R*0.14*Math.sin(lobes*a+t*Math.PI); pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}
+        sc.addLine(pts, blend(pal.prim,pal.acc,t), 1.3, true);
+      }
+      sc.addCircle(cx, cy, R*0.40, pal.surf, pal.ink, 2.0, "03_Accents");
+    } else if (cid === "bauhaus") {
+      const pad=M*0.06; let rects=[[pad,pad,W-2*pad,H-2*pad]];
+      for(let d=0;d<3;d++){
+        const nxt=[];
+        for(const[x,y,rw,rh] of rects){
+          const v = rw>rh ? rng()<0.75 : rng()<0.35, f=0.35+rng()*0.3;
+          if(v) nxt.push([x,y,rw*f,rh],[x+rw*f,y,rw*(1-f),rh]); else nxt.push([x,y,rw,rh*f],[x,y+rh*f,rw,rh*(1-f)]);
+        }
+        rects=nxt;
+      }
+      const cols=[pal.prim,pal.sec,pal.acc,pal.surf,pal.ink];
+      rects.forEach(([x,y,rw,rh],i)=>{
+        const c=cols[i%5]; sc.addRect(x,y,rw,rh,c,pal.bg,4);
+        if(i%3===0) sc.addCircle(x+rw/2,y+rh/2,Math.min(rw,rh)*0.38,c===pal.acc?pal.bg:pal.acc,null,0,"03_Accents");
+        else if(i%3===1) sc.addPoly([[x,y+rh],[x+rw,y],[x+rw,y+rh]],c===pal.ink?pal.acc:pal.ink,null,0,"03_Accents");
+      });
+    } else if (cid === "archway") {
+      sc.addRect(0, H*0.78, W, H*0.22, pal.surf, null, 0, "01_Background");
+      for(let i=0;i<4;i++){
+        const t=i/3, s=1-t*0.5, aw=W*0.42*s, ah=H*0.68*s, cx=W*(0.5+(t-0.5)*0.15), by=H*0.78-t*H*0.07, ty=by-ah, r=aw/2;
+        const pts=[[cx-r,by],[cx-r,ty+r]];
+        for(let k=0;k<=20;k++){const a=Math.PI+Math.PI*k/20; pts.push([cx+r*Math.cos(a), ty+r+r*Math.sin(a)])}
+        pts.push([cx+r,by]);
+        sc.addPoly(pts, blend(pal.prim, pal.bg, 0.3+0.65*(1-t)), pal.ink, 1.8);
+      }
+      sc.addCircle(W*0.54, H*0.44, M*0.075, pal.acc, null, 0, "03_Accents");
+    } else if (cid === "mountain_sun") {
+      sc.addCircle(W*(0.35+rng()*0.3), H*0.30, M*0.13, pal.acc, null, 0, "02_Main_Artwork");
+      for(let r=0;r<5;r++){
+        const t=(r+1)/5, by=H*(0.42+0.46*t), pts=[[0,H],[0,by]];
+        for(let k=1;k<6;k++) pts.push([W*k/6, by - H*(0.06+rng()*0.18)*(1.15-0.4*t)]);
+        pts.push([W,by],[W,H]);
+        sc.addPoly(pts, r===4?pal.ink:blend(pal.prim,pal.bg,0.28+0.68*t));
+      }
+    } else if (cid === "radar_hud") {
+      const cx=W/2, cy=H/2, R=M*0.40;
+      for(let i=1;i<=6;i++) sc.addCircle(cx,cy,R*i/6,null,blend(pal.prim,pal.bg,0.4+0.1*i),i===6?2:1.1,"02_Main_Artwork",44);
+      for(let k=0;k<48;k++){const a=Math.PI*2*k/48, r0=R*(k%6===0?0.9:0.95); sc.addLine([[cx+r0*Math.cos(a),cy+r0*Math.sin(a)],[cx+R*1.03*Math.cos(a),cy+R*1.03*Math.sin(a)]], k%6===0?pal.acc:pal.prim, k%6===0?2.2:1.0)}
+      sc.addLine([[cx-R*1.12,cy],[cx+R*1.12,cy]], pal.prim, 1.1);
+      sc.addLine([[cx,cy-R*1.12],[cx,cy+R*1.12]], pal.prim, 1.1);
+    } else if (cid === "corp_diag") {
+      sc.addPoly([[W*0.66,0],[W,0],[W,H],[W*0.52,H]], pal.surf);
+      sc.addPoly([[W*0.77,0],[W,0],[W,H],[W*0.65,H]], pal.prim);
+      sc.addPoly([[W*0.74,0],[W*0.775,0],[W*0.655,H],[W*0.62,H]], pal.acc, null, 0, "03_Accents");
+    } else if (cid === "tpl_timeline") {
+      const n=5, y=H*0.54; sc.addRect(W*0.08, y-4, W*0.84, 8, blend(pal.ink,pal.bg,0.25));
+      for(let i=0;i<n;i++){
+        const x=W*(0.12+0.76*i/(n-1)), ab=i%2===0, cy=ab?y-H*0.26:y+52, c=[pal.prim,pal.sec,pal.acc][i%3];
+        sc.addLine([[x,y],[x,ab?y-48:y+48]], c, 3);
+        sc.addRect(x-95, cy, 190, H*0.20, pal.surf, c, 2, "02_Main_Artwork");
+        sc.addRect(x-75, cy+26, 110, 10, pal.ink, null, 0, "04_Placeholder");
+        sc.addRect(x-75, cy+48, 150, 7, blend(pal.ink,pal.bg,0.4), null, 0, "04_Placeholder");
+        sc.addCircle(x, y, 22, c, pal.bg, 4, "03_Accents");
+      }
+    } else if (cid === "tpl_cert") {
+      sc.addRect(42,42,W-84,H-84,pal.surf,pal.prim,4);
+      sc.addRect(62,62,W-124,H-124,pal.bg,pal.acc,2);
+      sc.addRect(W*0.32,H*0.24,W*0.36,22,pal.ink,null,0,"04_Placeholder");
+      sc.addRect(W*0.40,H*0.33,W*0.20,10,pal.acc,null,0,"03_Accents");
+      sc.addRect(W*0.28,H*0.48,W*0.44,14,pal.prim,null,0,"04_Placeholder");
+      sc.addLine([[W*0.20,H*0.78],[W*0.36,H*0.78]], pal.ink, 2, false, "04_Placeholder");
+      sc.addLine([[W*0.64,H*0.78],[W*0.80,H*0.78]], pal.ink, 2, false, "04_Placeholder");
+      sc.addCircle(W*0.5, H*0.76, M*0.065, pal.acc, pal.ink, 2, "03_Accents");
+    } else if (cid === "tpl_poster") {
+      sc.addRect(W*0.06, H*0.08, W*0.22, 14, pal.acc, null, 0, "03_Accents");
+      sc.addRect(W*0.06, H*0.16, W*0.36, 36, pal.ink, null, 0, "04_Placeholder");
+      sc.addRect(W*0.06, H*0.26, W*0.28, 22, pal.prim, null, 0, "04_Placeholder");
+      for(let k=0;k<4;k++) sc.addRect(W*0.06, H*0.38+k*24, W*(0.32-k*0.03), 8, blend(pal.ink,pal.bg,0.4), null, 0, "04_Placeholder");
+      sc.addRect(W*0.06, H*0.76, 210, 52, pal.prim, null, 0, "03_Accents");
+      sc.addRect(W*0.50, H*0.08, W*0.44, H*0.84, blend(pal.ink,pal.bg,0.12), pal.prim, 2.5, "04_Placeholder");
+    } else if (cid === "tpl_invite") {
+      const cx=W/2, aw=Math.min(W*0.62,H*0.66), ah=H*0.80, ty=(H-ah)/2, by=ty+ah, r=aw/2;
+      const pts=[[cx-r,by],[cx-r,ty+r]];
+      for(let k=0;k<=24;k++){const a=Math.PI+Math.PI*k/24; pts.push([cx+r*Math.cos(a),ty+r+r*Math.sin(a)])}
+      pts.push([cx+r,by]);
+      sc.addPoly(pts, pal.surf, pal.acc, 3.2);
+      sc.addRect(cx-120, H*0.40, 240, 22, pal.ink, null, 0, "04_Placeholder");
+      sc.addRect(cx-60, H*0.50, 120, 4, pal.acc, null, 0, "03_Accents");
+      sc.addRect(cx-140, H*0.58, 280, 9, blend(pal.ink,pal.bg,0.4), null, 0, "04_Placeholder");
+    } else if (cid === "pat_artdeco") {
+      const {out, cw, ch} = dropPlacements(W, H, 6, Math.max(4, Math.round(6*H/W/2)*2), slot.drop);
+      const r = Math.min(cw, ch)*0.55;
+      for (const [px,py,fx,fy] of out) {
+        for (const [rf, col] of [[1,pal.prim],[0.74,pal.surf],[0.48,pal.acc]]) {
+          const pts=[[px,py+r*0.35*fy]];
+          for(let k=0;k<=14;k++){const a=Math.PI+Math.PI*k/14; pts.push([px+r*rf*Math.cos(a)*fx, py+r*rf*Math.sin(a)*fy+r*0.35*fy])}
+          addToroidalPoly(sc, pts, col, pal.ink, 1.3);
+        }
+      }
+    } else if (cid === "pat_girih") {
+      const {out, cw, ch} = dropPlacements(W, H, 4, Math.max(4, Math.round(4*H/W/2)*2), slot.drop);
+      const r = Math.min(cw, ch)*0.45;
+      for (const [px,py,fx,fy] of out) {
+        const star=[]; for(let i=0;i<16;i++){const rad=i%2===0?r:r*0.46, a=Math.PI*i/8; star.push([px+rad*Math.cos(a)*fx, py+rad*Math.sin(a)*fy])}
+        addToroidalPoly(sc, star, pal.prim, pal.bg, 2.4);
+        const inn=[]; for(let i=0;i<16;i++){const rad=i%2===0?r*0.52:r*0.24, a=Math.PI*i/8+Math.PI/8; inn.push([px+rad*Math.cos(a)*fx, py+rad*Math.sin(a)*fy])}
+        addToroidalPoly(sc, inn, pal.acc, pal.ink, 1.1, "03_Accents");
+      }
+    } else if (cid === "pat_kawung") {
+      const {out, cw, ch} = dropPlacements(W, H, 4, Math.max(4, Math.round(4*H/W/2)*2), slot.drop);
+      const r = Math.min(cw, ch)*0.44;
+      for (const [px,py,fx,fy] of out) {
+        for(let k=0;k<4;k++){
+          const a=Math.PI*0.25+k*Math.PI*0.5, lx=px+r*0.52*Math.cos(a)*fx, ly=py+r*0.52*Math.sin(a)*fy, pts=[];
+          for(let s=0;s<16;s++){const t=Math.PI*2*s/16, ex=r*0.48*Math.cos(t), ey=r*0.24*Math.sin(t); pts.push([lx+(ex*Math.cos(a)-ey*Math.sin(a))*fx, ly+(ex*Math.sin(a)+ey*Math.cos(a))*fy])}
+          addToroidalPoly(sc, pts, pal.prim, pal.ink, 1.3);
+        }
+        addToroidalPoly(sc, [[px,py-r*0.22],[px+r*0.22,py],[px,py+r*0.22],[px-r*0.22,py]], pal.acc, pal.ink, 1.2, "03_Accents");
+      }
+    } else if (cid === "pat_terrazzo") {
+      // Toroidal anti-overlap Poisson-like chips
+      const pts=[], minD=M*0.095, cols=[pal.prim,pal.sec,pal.acc,pal.ink];
+      for(let tries=0; tries<700 && pts.length<85; tries++){
+        const cx=rng()*W, cy=rng()*H;
+        let ok=true;
+        for(const [ox,oy] of pts){let dx=Math.abs(cx-ox), dy=Math.abs(cy-oy); if(dx>W/2)dx=W-dx; if(dy>H/2)dy=H-dy; if(dx*dx+dy*dy<minD*minD){ok=false;break}}
+        if(ok) pts.push([cx,cy]);
+      }
+      pts.forEach(([cx,cy], idx)=>{
+        const nv=5+(idx%3), r=minD*(0.28+rng()*0.18), rot=rng()*6.28, poly=[];
+        for(let v=0;v<nv;v++){const a=rot+Math.PI*2*v/nv, rr=r*(0.7+rng()*0.35); poly.push([cx+rr*Math.cos(a), cy+rr*Math.sin(a)])}
+        addToroidalPoly(sc, poly, cols[idx%4], null, 0);
+      });
+    } else if (cid === "pat_seigaiha") {
+      const {out, cw, ch} = dropPlacements(W, H, 6, Math.max(4, Math.round(6*H/W/2)*2), slot.drop);
+      out.sort((a,b)=>a[1]-b[1]);
+      const r = Math.max(cw, ch)*0.54;
+      for (const [px,py] of out) {
+        for (const [k, col] of [[1,pal.prim],[0.78,pal.bg],[0.56,pal.sec],[0.36,pal.bg],[0.2,pal.acc]]) {
+          const pts=[]; for(let s=0;s<20;s++){const a=Math.PI*2*s/20; pts.push([px+r*k*Math.cos(a), py+r*k*Math.sin(a)])}
+          addToroidalPoly(sc, pts, col, k===1?pal.ink:null, k===1?1.2:0);
+        }
+      }
+    }
+
+    // Presentation Copy-Space Overlay
+    if (slot.pres && !slot.concept.seamless) {
+      sc.addRect(W*0.06, H*0.12, W*0.64, H*0.76, blend(pal.bg, pal.surf, 0.85), blend(pal.prim, pal.bg, 0.3), 2, "03_Accents");
+      sc.addRect(W*0.06, H*0.12, W*0.64, 6, pal.acc, null, 0, "03_Accents");
+    }
+
+    // Apply Stylizer
+    if (slot.style === "papercut_3d") {
+      const shCol = blend(pal.ink, pal.bg, 0.24);
+      const art = sc.layers["02_Main_Artwork"], out = [];
+      art.forEach((el, i) => {
+        if (el.fill && i % Math.max(1, Math.floor(art.length/40)) === 0) {
+          out.push({type:el.type, pts:el.pts.map(([x,y])=>[x+7,y+7]), fill:shCol, stroke:null, sw:0});
+        }
+        out.push(el);
+      });
+      sc.layers["02_Main_Artwork"] = out;
+    } else if (slot.style === "luxury_gold_foil") {
+      sc.layers["02_Main_Artwork"].forEach(el => { if (!el.stroke) { el.stroke = "#D4AF55"; el.sw = 1.4; } });
+    } else if (slot.style === "risograph_halftone" && !slot.concept.seamless) {
+      for (let r=0;r<10;r++) for (let c=0;c<14;c++) {
+        if ((r+c)%2===0) sc.addCircle(W*(0.55+c*0.032), H*(0.06+r*0.04), 3.2, blend(pal.acc, pal.bg, 0.3), null, 0, "03_Accents", 10);
+      }
+    } else if (slot.style === "woodcut_engraving") {
+      sc.layers["02_Main_Artwork"].forEach(el => { el.stroke = pal.ink; el.sw = Math.max(1.5, el.sw); });
+      for (let y=18; y<H; y+=26) sc.addLine([[0,y],[W,y]], blend(pal.ink, pal.bg, 0.14), 0.9, false, "03_Accents");
+    }
+
+    // EXACT 1:1 SCALING TO MICROSTOCK AGENCY ARTBOARD DIMENSIONS!
+    sc.scaleTo(slot.wPx, slot.hPx);
+    return sc;
+  }
+
+  // 4. PURE-JS ZERO-DEPENDENCY ZIP WRITER (Standard ZIP Store + CRC32)
+  const crcTable = (() => {
+    const t = new Uint32Array(256);
+    for (let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[i]=c>>>0;}
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i=0;i<bytes.length;i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function createZipBlob(entries) {
+    const enc = new TextEncoder();
+    const localParts = [], centralParts = [];
+    let offset = 0;
+    for (const {name, data} of entries) {
+      const nameB = enc.encode(name);
+      const dataB = data instanceof Uint8Array ? data : enc.encode(data);
+      const crc = crc32(dataB);
+      const lh = new ArrayBuffer(30 + nameB.length);
+      const lv = new DataView(lh);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, dataB.length, true); lv.setUint32(22, dataB.length, true);
+      lv.setUint16(26, nameB.length, true);
+      new Uint8Array(lh, 30).set(nameB);
+      localParts.push(new Uint8Array(lh), dataB);
+
+      const ch = new ArrayBuffer(46 + nameB.length);
+      const cv = new DataView(ch);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, dataB.length, true); cv.setUint32(24, dataB.length, true);
+      cv.setUint16(28, nameB.length, true); cv.setUint32(42, offset, true);
+      new Uint8Array(ch, 46).set(nameB);
+      centralParts.push(new Uint8Array(ch));
+      offset += 30 + nameB.length + dataB.length;
+    }
+    const cdSize = centralParts.reduce((s, b) => s + b.length, 0);
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {type: "application/zip"});
+  }
+
+  function svgToJpgBytes(svgStr, w, h) {
+    return new Promise((resolve, reject) => {
+      const blob = new Blob([svgStr], {type: "image/svg+xml;charset=utf-8"});
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext("2d");
+        ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        cv.toBlob(b => {
+          if (!b) return reject(new Error("Canvas toBlob failed"));
+          b.arrayBuffer().then(ab => resolve(new Uint8Array(ab)));
+        }, "image/jpeg", 0.94);
+      };
+      img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+
+  function triggerDownload(blob, filename) {
+    const a = document.createElement("a");
+    const u = URL.createObjectURL(blob);
+    a.href = u; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 500);
+  }
+
+  // 5. STATE, LOCALSTORAGE ANTI-DUPLICATE LOCK & LAZY GALLERY (10-500 LIGHTWEIGHT!)
+  const LOCK_KEY = "inkforge_html_locks_v1";
+  let locks = new Set(JSON.parse(localStorage.getItem(LOCK_KEY) || "[]"));
+  let slots = [];
+  let activeSlot = null;
+  let observer = null;
+  const $ = id => document.getElementById(id);
+
+  function saveLocks() {
+    localStorage.setItem(LOCK_KEY, JSON.stringify([...locks]));
+    $("locked-pill").textContent = `Anti-Duplikat: ${locks.size} Terkunci`;
+  }
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+    clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.add("hidden"), 3500);
+  }
+
+  function updateDimBadge() {
+    const ag = AGENCIES[$("sel-agency").value];
+    const ratio = $("sel-ratio").value;
+    const [w, h] = ag.res[ratio];
+    const mp = ((w * h) / 1e6).toFixed(2);
+    $("dim-badge").textContent = `Artboard & JPG: ${w} × ${h} px (${mp} MP) • 1:1 Inkscape`;
+  }
+  function syncPreviewBtn() {
+    const n = $("sel-batch").value;
+    $("btn-preview").textContent = `Buat Pratinjau Galeri (${n} Desain)`;
+  }
+
+  function makeUniqueSlot(concept, idx, opts) {
+    let seed = Math.floor(Math.random() * 90000000) + 100000 + idx * 7919;
+    let key = `${concept.id}_${opts.style}_${opts.ratio}_${opts.drop}_${seed}`;
+    while (locks.has(key)) { seed += 131; key = `${concept.id}_${opts.style}_${opts.ratio}_${opts.drop}_${seed}`; }
+    const rng = mulberry32(seed);
+    const pal = opts.palIdx === "random" ? PALETTES[Math.floor(rng() * PALETTES.length)] : PALETTES[parseInt(opts.palIdx, 10)];
+    const allStyles = ["editorial_flat","papercut_3d","woodcut_engraving","risograph_halftone","luxury_gold_foil"];
+    const style = opts.style === "random" ? allStyles[Math.floor(rng() * allStyles.length)] : opts.style;
+    const [wPx, hPx] = AGENCIES[opts.agency].res[opts.ratio];
+    return {
+      uid: `IF-${String(locks.size + idx + 1).padStart(6,"0")}`,
+      lockKey: key,
+      concept, style, pal, seed,
+      agency: opts.agency, ratio: opts.ratio, drop: opts.drop, pres: opts.pres,
+      wPx, hPx, mp: ((wPx*hPx)/1e6).toFixed(2),
+      filename: `${concept.slug}-${String(locks.size + idx + 1).padStart(6,"0")}`
+    };
+  }
+
+  function planGallery() {
+    const mode = $("sel-mode").value;
+    const count = parseInt($("sel-batch").value, 10);
+    const opts = {
+      style: $("sel-style").value,
+      palIdx: $("sel-palette").value,
+      agency: $("sel-agency").value,
+      ratio: $("sel-ratio").value,
+      drop: $("sel-drop").value,
+      pres: $("chk-pres").checked
+    };
+    let pool = CONCEPTS;
+    if (mode === "single") pool = [CONCEPTS.find(c => c.id === $("sel-concept").value) || CONCEPTS[0]];
+    else if (mode !== "round_robin") pool = CONCEPTS.filter(c => c.pillar === mode);
+
+    slots = [];
+    for (let i=0; i<count; i++) {
+      const c = pool[i % pool.length];
+      slots.push(makeUniqueSlot(c, i, opts));
+    }
+    renderLazyGrid();
+    toast(`${slots.length} kartu pratinjau siap (lazy-render ringan aktif, ukuran ${opts.agency} ${slots[0].wPx}×${slots[0].hPx} px)!`);
+  }
+
+  function buildCard(slot, idx) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.idx = idx;
+    const sw = [slot.pal.bg, slot.pal.prim, slot.pal.sec, slot.pal.acc].map(c => `<span class="sw" style="background:${c}"></span>`).join("");
+    card.innerHTML = `
+      <div class="thumb-wrap" title="Klik untuk Zoom Inspeksi">
+        <div class="skel"></div>
+        <span class="cnum">#${idx+1}</span>
+        ${slot.pres ? '<div class="csbox"></div>' : ''}
+      </div>
+      <div class="cbody">
+        <div class="ctitle">${slot.concept.name}</div>
+        <div class="cmeta">
+          <span class="pill">${slot.wPx}×${slot.hPx} px (${slot.mp} MP)</span>
+          <span class="pill">${slot.agency}</span>
+          <span class="pill">${slot.style}</span>
+        </div>
+        <div class="cmeta">${sw} <span>${slot.pal.name} &bull; ${slot.ratio}</span></div>
+      </div>
+      <div class="cacts">
+        <button class="btn btn-sm a-zoom">Zoom / Uji Tile</button>
+        <button class="btn btn-sm btn-primary a-svg">Unduh SVG</button>
+        <button class="btn btn-sm a-eps">Unduh EPS</button>
+        <button class="btn btn-sm btn-danger a-ban">Hapus &amp; Ganti</button>
+      </div>
+    `;
+    const wrap = card.querySelector(".thumb-wrap");
+    wrap._slot = slot;
+    if (observer) observer.observe(wrap);
+
+    wrap.addEventListener("click", () => openModal(slot, "1x"));
+    card.querySelector(".a-zoom").addEventListener("click", () => openModal(slot, "1x"));
+    card.querySelector(".a-svg").addEventListener("click", () => {
+      const svg = buildScene(slot).toSVG(true);
+      triggerDownload(new Blob([svg], {type:"image/svg+xml"}), `${slot.filename}.svg`);
+    });
+    card.querySelector(".a-eps").addEventListener("click", () => {
+      const eps = buildScene(slot).toEPS(slot.concept.name);
+      triggerDownload(new Blob([eps], {type:"application/postscript"}), `${slot.filename}.eps`);
+    });
+    card.querySelector(".a-ban").addEventListener("click", () => {
+      locks.add(slot.lockKey); saveLocks();
+      const repl = makeUniqueSlot(slot.concept, idx, {
+        style: $("sel-style").value, palIdx: $("sel-palette").value,
+        agency: slot.agency, ratio: slot.ratio, drop: slot.drop, pres: slot.pres
+      });
+      slots[idx] = repl;
+      const nc = buildCard(repl, idx);
+      card.replaceWith(nc);
+      toast(`Desain #${idx+1} diblokir permanen & diganti otomatis!`);
+    });
+    return card;
+  }
+
+  function renderLazyGrid() {
+    const grid = $("grid");
+    $("count-pill").textContent = `${slots.length} Desain`;
+    if (observer) observer.disconnect();
+    observer = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const wrap = e.target;
+        observer.unobserve(wrap);
+        if (wrap.dataset.done === "1") continue;
+        wrap.dataset.done = "1";
+        requestAnimationFrame(() => {
+          const svgStr = buildScene(wrap._slot).toSVG(false);
+          const sk = wrap.querySelector(".skel");
+          if (sk) sk.outerHTML = svgStr;
+        });
+      }
+    }, {rootMargin: "240px 0px"});
+
+    grid.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    slots.forEach((s, i) => frag.appendChild(buildCard(s, i)));
+    grid.appendChild(frag);
+  }
+
+  function openModal(slot, mode="1x") {
+    activeSlot = slot;
+    $("m-title").textContent = slot.concept.name;
+    $("m-meta").textContent = `${slot.wPx}×${slot.hPx} px (${slot.mp} MP) • ${AGENCIES[slot.agency].name} • ${slot.style} • ${slot.pal.name}`;
+    $("modal").classList.remove("hidden");
+    renderModal(mode);
+  }
+  function renderModal(mode) {
+    if (!activeSlot) return;
+    const st = $("m-stage");
+    const svg = buildScene(activeSlot).toSVG(false);
+    if (mode === "1x") {
+      st.innerHTML = svg;
+    } else {
+      const n = mode === "3x" ? 3 : 2;
+      st.innerHTML = `<div class="tile-grid" style="grid-template-columns:repeat(${n},1fr)">${Array(n*n).fill(svg).join("")}</div>`;
+    }
+  }
+
+  async function exportBatchZip() {
+    if (!slots.length) planGallery();
+    const wantSvg = $("f-svg").checked, wantEps = $("f-eps").checked, wantJpg = $("f-jpg").checked;
+    if (!wantSvg && !wantEps && !wantJpg) return toast("Centang minimal satu format (SVG / EPS / JPG).");
+    const bar = $("prog-bar"), fill = $("prog-fill"), sub = $("prog-sub"), title = $("prog-title");
+    bar.classList.remove("hidden");
+    const entries = [];
+    const csvRows = ["design_id,filename_base,concept,style,palette,agency_profile,width_px,height_px,megapixels,ratio,is_seamless"];
+    const ts = new Date().toISOString().replace(/[:.]/g,"-").slice(0,19);
+    const enc = new TextEncoder();
+
+    for (let i=0; i<slots.length; i++) {
+      const s = slots[i];
+      title.textContent = `Memproses ${s.filename} (${s.wPx}×${s.hPx} px)...`;
+      sub.textContent = `${i+1} / ${slots.length}`;
+      fill.style.width = `${Math.round(((i+1)/slots.length)*100)}%`;
+
+      const sc = buildScene(s);
+      const svgStr = sc.toSVG(true);
+      if (wantSvg) entries.push({name: `${s.filename}.svg`, data: enc.encode(svgStr)});
+      if (wantEps) entries.push({name: `${s.filename}.eps`, data: enc.encode(sc.toEPS(s.concept.name))});
+      if (wantJpg) {
+        const jpgBytes = await svgToJpgBytes(svgStr, s.wPx, s.hPx);
+        entries.push({name: `${s.filename}.jpg`, data: jpgBytes});
+      }
+      locks.add(s.lockKey);
+      csvRows.push(`${s.uid},${s.filename},"${s.concept.name}",${s.style},"${s.pal.name}",${s.agency},${s.wPx},${s.hPx},${s.mp},${s.ratio},${s.concept.seamless}`);
+      // Yield to browser UI thread every item so browser stays responsive even on 100-500 items!
+      await new Promise(r => setTimeout(r, 12));
+    }
+    saveLocks();
+    entries.push({name: "manifest.csv", data: enc.encode(csvRows.join("\n") + "\n")});
+    title.textContent = "Membungkus file ZIP...";
+    const zipBlob = createZipBlob(entries);
+    triggerDownload(zipBlob, `inkforge_batch_${ts}.zip`);
+    toast(`Selesai! ${slots.length} desain berhasil diunduh dalam bentuk ZIP!`);
+    setTimeout(() => bar.classList.add("hidden"), 2500);
+  }
+
+  // INIT UI
+  for (const [id, ag] of Object.entries(AGENCIES)) {
+    const o = document.createElement("option"); o.value = id; o.textContent = ag.name; $("sel-agency").appendChild(o);
+  }
+  CONCEPTS.forEach(c => {
+    const o = document.createElement("option"); o.value = c.id; o.textContent = `[${c.pillar.toUpperCase()}] ${c.name}`; $("sel-concept").appendChild(o);
+  });
+  PALETTES.forEach((p, idx) => {
+    const o = document.createElement("option"); o.value = idx; o.textContent = p.name; $("sel-palette").appendChild(o);
+  });
+
+  $("sel-mode").addEventListener("change", () => $("wrap-concept").classList.toggle("hidden", $("sel-mode").value !== "single"));
+  $("sel-agency").addEventListener("change", updateDimBadge);
+  $("sel-ratio").addEventListener("change", updateDimBadge);
+  $("sel-batch").addEventListener("change", syncPreviewBtn);
+  $("btn-preview").addEventListener("click", planGallery);
+  $("btn-export-zip").addEventListener("click", exportBatchZip);
+  $("chk-cs-overlay").addEventListener("change", e => document.body.classList.toggle("show-cs", e.target.checked));
+  $("btn-theme").addEventListener("click", () => {
+    const h = document.documentElement, n = h.getAttribute("data-theme")==="dark"?"light":"dark";
+    h.setAttribute("data-theme", n); $("btn-theme").textContent = n==="dark"?"Mode Terang":"Mode Gelap";
+  });
+  $("btn-reset-locks").addEventListener("click", () => { locks.clear(); saveLocks(); toast("Kunci anti-duplikat lokal dibersihkan."); });
+
+  $("m-close").addEventListener("click", () => $("modal").classList.add("hidden"));
+  $("m-close-bg").addEventListener("click", () => $("modal").classList.add("hidden"));
+  $("m-1x").addEventListener("click", () => renderModal("1x"));
+  $("m-2x").addEventListener("click", () => renderModal("2x"));
+  $("m-3x").addEventListener("click", () => renderModal("3x"));
+  $("m-dl-svg").addEventListener("click", () => activeSlot && triggerDownload(new Blob([buildScene(activeSlot).toSVG(true)],{type:"image/svg+xml"}), `${activeSlot.filename}.svg`));
+  $("m-dl-eps").addEventListener("click", () => activeSlot && triggerDownload(new Blob([buildScene(activeSlot).toEPS(activeSlot.concept.name)],{type:"application/postscript"}), `${activeSlot.filename}.eps`));
+  $("m-dl-jpg").addEventListener("click", async () => {
+    if (!activeSlot) return;
+    toast(`Merender JPG resolusi penuh ${activeSlot.wPx}×${activeSlot.hPx} px...`);
+    const b = await svgToJpgBytes(buildScene(activeSlot).toSVG(true), activeSlot.wPx, activeSlot.hPx);
+    triggerDownload(new Blob([b], {type:"image/jpeg"}), `${activeSlot.filename}.jpg`);
+  });
+
+  saveLocks(); updateDimBadge(); syncPreviewBtn();
+})();
+</script>
+</body>
+</html>

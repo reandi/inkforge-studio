@@ -1,37 +1,36 @@
 """FastAPI Local Studio Server (127.0.0.1) for InkForge Studio.
 
-Provides:
-- Catalog API (auto-discovered 128+ concepts, 5 stylizers, 32+ fusions, 42 palettes, 7 agency profiles)
-- Instant pre-curation gallery preview generation (lightweight thumbnails via resvg-py)
-- Zoom inspector SVG/PNG, Seamless 2x2 & 3x3 visual tester, Open in Inkscape trigger
-- Permanent Ban & Auto-Replace (locks BANNED in SQLite immediately)
-- Streaming 1-per-1 Batch Export with Pause / Resume + live status polling
-- Registry stats, Manual Archive ID Recovery, JSON Backup/Restore, Integrity Check
-- Built-in live Self-Test runner endpoint
+Upgraded v1.1:
+- Ultra-lightweight Lazy Preview Architecture supporting 10, 25, 50, 100, 250, 500 exact gallery previews
+  without RAM bloat (plans lightweight slot descriptors in milliseconds, renders thumbnails lazily on-demand
+  via /api/preview/{key}/thumb and immediately releases SceneDocument memory).
+- Exact per-agency artboard & image dimensions exposed in catalog, preview cards, SVG, EPS, JPG, and Inkscape.
+- Permanent Ban & Auto-Replace, Seamless 2x2/3x3 tester, Streaming 1-per-1 Batch Export with Pause/Resume,
+  SQLite Registry stats/recovery/backup, and built-in Self-Test runner.
 """
 
 from __future__ import annotations
 
-import base64
+import gc
 import json
 import os
 import random
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, File, HTTPException, Response, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..concepts import REGISTRY as CONCEPT_REGISTRY, discover_concepts
-from ..core.color import CURATED_PALETTES, PALETTE_FAMILIES
+from ..core.color import CURATED_PALETTES, PALETTE_FAMILIES, get_palette
 from ..core.exporter_jpg import render_seamless_grid_png, render_thumbnail_png_bytes
 from ..core.exporter_svg import save_svg
 from ..core.generator import (
@@ -40,12 +39,12 @@ from ..core.generator import (
     StreamingBatchRunner,
     export_design_files,
     generate_single_design,
-    generate_unique_design,
 )
 from ..core.geometry import DROP_LAYOUTS
-from ..core.profiles import AGENCY_PROFILES, ASPECT_RATIOS
+from ..core.profiles import AGENCY_PROFILES, ASPECT_RATIOS, get_pixel_dimensions, get_profile
 from ..core.registry import DesignRegistry, plan_round_robin_items
 from ..fusion import list_fusions
+from ..fusion.recipes import FUSION_BY_ID
 from ..stylizers import list_stylizers
 
 
@@ -53,7 +52,35 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 OUTPUT_ROOT = PROJECT_ROOT / "output"
 PREVIEW_TMP_DIR = PROJECT_ROOT / "data" / "preview_svg"
+PREVIEW_CACHE_DIR = PROJECT_ROOT / "data" / "preview_thumbs"
 PREVIEW_TMP_DIR.mkdir(parents=True, exist_ok=True)
+PREVIEW_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@dataclass
+class PreviewSlot:
+    """Ultra-lightweight (~1 KB) slot descriptor so 500 previews occupy < 0.5 MB RAM."""
+    key: str
+    seq_num: int
+    design_id: str
+    filename_base: str
+    pillar: str
+    category: str
+    sub_concept: str
+    fusion_pair: str
+    style_engine: str
+    palette_name: str
+    palette_colors: List[str]
+    ratio: str
+    agency_profile: str
+    agency_name: str
+    width_px: int
+    height_px: int
+    megapixels: float
+    drop_layout: str
+    is_seamless: bool
+    has_copy_space: bool
+    request: DesignRequest
 
 
 class PreviewBatchPayload(BaseModel):
@@ -71,7 +98,7 @@ class PreviewBatchPayload(BaseModel):
     drop_layout: str = "Full-Drop"
     presentation_mode: bool = False
     text_mode: str = "blank"
-    count: int = Field(default=8, ge=1, le=24)
+    count: int = Field(default=10, ge=1, le=500)
 
 
 class ExportBatchPayload(BaseModel):
@@ -111,33 +138,39 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
     out_root = output_root or OUTPUT_ROOT
     batch_runner = StreamingBatchRunner(registry=registry, output_root=out_root)
 
-    # In-memory pre-curation gallery cache (key -> GeneratedDesign)
-    gallery_cache: Dict[str, GeneratedDesign] = {}
-    gallery_lock = threading.Lock()
+    # Lightweight slot table (holds up to 500 tiny descriptors, ZERO SceneDocuments kept in RAM!)
+    slot_table: Dict[str, PreviewSlot] = {}
+    slot_lock = threading.Lock()
+    render_sem = threading.Semaphore(2)  # Limit concurrent thumbnail renders to keep laptop cool
     batch_thread: Dict[str, Optional[threading.Thread]] = {"t": None}
 
-    app = FastAPI(title="InkForge Studio", version="1.0.0")
+    app = FastAPI(title="InkForge Studio", version="1.1.0")
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    def _resolve_pool(mode: str, pillar: str, category: str, concept_id: str, fusion_id: str) -> Tuple[List[Tuple[Optional[str], Optional[str]]], bool]:
-        """Return list of (concept_id, fusion_id) pairs."""
+    def _clear_thumb_cache() -> None:
+        try:
+            for p in PREVIEW_CACHE_DIR.glob("*.png"):
+                p.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    def _resolve_pool(mode: str, pillar: str, category: str, concept_id: str, fusion_id: str) -> List[Tuple[Optional[str], Optional[str]]]:
         discover_concepts()
         if mode == "concept" and concept_id:
-            return [(concept_id, None)], False
+            return [(concept_id, None)]
         if mode == "fusion" and fusion_id:
-            return [(None, fusion_id)], True
+            return [(None, fusion_id)]
         if mode == "fusion":
-            return [(None, f["id"]) for f in list_fusions()], True
+            return [(None, f["id"]) for f in list_fusions()]
         if mode == "category" and category:
             items = [(c.id, None) for c in CONCEPT_REGISTRY.by_category(category)]
             if items:
-                return items, False
+                return items
         if mode == "pillar" and pillar:
             items = [(c.id, None) for c in CONCEPT_REGISTRY.by_pillar(pillar)]
             if items:
-                return items, False
-        # Default Round-Robin across all 128+ concepts
-        return [(c.id, None) for c in CONCEPT_REGISTRY.all()], False
+                return items
+        return [(c.id, None) for c in CONCEPT_REGISTRY.all()]
 
     def _build_requests(
         count: int,
@@ -158,24 +191,26 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
         gradient_mode: str = "level3",
         expand_strokes: bool = False,
     ) -> List[DesignRequest]:
-        pool, _ = _resolve_pool(mode, pillar, category, concept_id, fusion_id)
+        pool = _resolve_pool(mode, pillar, category, concept_id, fusion_id)
         tokens = [f"F:{fid}" if fid else f"C:{cid}" for cid, fid in pool]
-        seed_base = random.SystemRandom().randint(1000, 999999)
+        seed_base = random.SystemRandom().randint(10000, 9999999)
         planned = plan_round_robin_items(tokens, count=count, max_per_concept=2, seed=seed_base)
         all_styles = [s["id"] for s in list_stylizers()]
         rng = random.Random(seed_base)
 
         reqs: List[DesignRequest] = []
-        for tok in planned:
+        for idx, tok in enumerate(planned):
             cid = tok[2:] if tok.startswith("C:") else None
             fid = tok[2:] if tok.startswith("F:") else None
             st = rng.choice(all_styles) if style_engine == "random" else style_engine
             dl = rng.choice(DROP_LAYOUTS) if drop_layout == "random" else drop_layout
+            item_seed = seed_base + idx * 7919 + rng.randint(1, 997)
+            pal = get_palette(name=palette_name or None, family=palette_family, rng=random.Random(item_seed))
             reqs.append(DesignRequest(
                 concept_id=cid,
                 fusion_id=fid,
                 style_engine=st,
-                palette_name=palette_name or None,
+                palette_name=pal.name,
                 palette_family=palette_family,
                 ratio=ratio,
                 agency_profile=agency_profile,
@@ -184,34 +219,95 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
                 drop_layout=dl,
                 gradient_mode=gradient_mode,
                 expand_strokes=expand_strokes,
+                seed=item_seed,
                 harmonic_variant=harmonic_variant,
             ))
         return reqs
 
-    def _serialize_card(key: str, d: GeneratedDesign) -> Dict[str, object]:
-        thumb_png = render_thumbnail_png_bytes(d.doc, max_side=380)
-        b64 = base64.b64encode(thumb_png).decode("ascii")
+    def _make_slot(req: DesignRequest, seq_num: int) -> PreviewSlot:
+        prof = get_profile(req.agency_profile)
+        w_px, h_px = get_pixel_dimensions(req.agency_profile, req.ratio)
+        mp = round((w_px * h_px) / 1_000_000.0, 2)
+        pal = get_palette(name=req.palette_name, family=req.palette_family, rng=random.Random(req.seed or seq_num))
+
+        if req.fusion_id and req.fusion_id in FUSION_BY_ID:
+            rec = FUSION_BY_ID[req.fusion_id]
+            pillar = f"Fusion: {rec.fusion_type}"
+            category = rec.fusion_type
+            sub_concept = rec.name
+            slug = rec.slug
+            fusion_pair = f"{rec.base_concept_id}+{rec.overlay_concept_id}"
+            is_seamless = False
+        else:
+            spec = CONCEPT_REGISTRY.get(req.concept_id or CONCEPT_REGISTRY.all()[0].id)
+            assert spec is not None
+            pillar = spec.pillar
+            category = spec.category
+            sub_concept = spec.name
+            slug = spec.slug
+            fusion_pair = ""
+            is_seamless = spec.is_seamless
+
+        has_copy = bool(
+            (req.presentation_mode and not is_seamless)
+            or category == "Background Presentasi & Corporate Clean"
+        )
+        key = uuid.uuid4().hex[:12]
+        return PreviewSlot(
+            key=key,
+            seq_num=seq_num,
+            design_id=f"IF-{seq_num:06d}",
+            filename_base=f"{slug}-{seq_num:06d}",
+            pillar=pillar,
+            category=category,
+            sub_concept=sub_concept,
+            fusion_pair=fusion_pair,
+            style_engine=req.style_engine,
+            palette_name=pal.name,
+            palette_colors=[pal.bg, pal.primary, pal.secondary, pal.accent],
+            ratio=req.ratio,
+            agency_profile=req.agency_profile,
+            agency_name=prof.name,
+            width_px=w_px,
+            height_px=h_px,
+            megapixels=mp,
+            drop_layout=req.drop_layout,
+            is_seamless=is_seamless,
+            has_copy_space=has_copy,
+            request=req,
+        )
+
+    def _serialize_slot(slot: PreviewSlot) -> Dict[str, object]:
         return {
-            "key": key,
-            "design_id": d.design_id,
-            "filename_base": d.filename_base,
-            "pillar": d.pillar,
-            "category": d.category,
-            "sub_concept": d.sub_concept,
-            "fusion_pair": d.fusion_pair,
-            "style_engine": d.style_engine,
-            "palette_name": d.palette.name,
-            "palette_colors": [d.palette.bg, d.palette.primary, d.palette.secondary, d.palette.accent],
-            "ratio": d.ratio,
-            "drop_layout": d.drop_layout,
-            "is_seamless": d.is_seamless,
-            "has_copy_space": d.has_copy_space,
-            "copy_space_zone": d.doc.metadata.get("copy_space_zone"),
-            "width_pt": d.doc.width,
-            "height_pt": d.doc.height,
-            "path_count": d.doc.total_path_count(),
-            "thumb_data_url": f"data:image/png;base64,{b64}",
+            "key": slot.key,
+            "design_id": slot.design_id,
+            "filename_base": slot.filename_base,
+            "pillar": slot.pillar,
+            "category": slot.category,
+            "sub_concept": slot.sub_concept,
+            "fusion_pair": slot.fusion_pair,
+            "style_engine": slot.style_engine,
+            "palette_name": slot.palette_name,
+            "palette_colors": slot.palette_colors,
+            "ratio": slot.ratio,
+            "agency_profile": slot.agency_profile,
+            "agency_name": slot.agency_name,
+            "width_px": slot.width_px,
+            "height_px": slot.height_px,
+            "megapixels": slot.megapixels,
+            "drop_layout": slot.drop_layout,
+            "is_seamless": slot.is_seamless,
+            "has_copy_space": slot.has_copy_space,
+            "thumb_url": f"/api/preview/{slot.key}/thumb",
         }
+
+    def _materialize_slot(key: str) -> Tuple[PreviewSlot, GeneratedDesign]:
+        with slot_lock:
+            slot = slot_table.get(key)
+        if not slot:
+            raise HTTPException(status_code=404, detail="Desain tidak ditemukan di galeri")
+        d = generate_single_design(slot.request, seq_num=slot.seq_num, explicit_design_id=slot.design_id)
+        return slot, d
 
     @app.get("/", response_class=HTMLResponse)
     def index_page() -> HTMLResponse:
@@ -229,7 +325,13 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             "palette_families": ["All"] + PALETTE_FAMILIES,
             "palettes": [{"name": p.name, "family": p.family, "colors": [p.bg, p.primary, p.secondary, p.accent]} for p in CURATED_PALETTES],
             "profiles": [
-                {"id": p.id, "name": p.name, "description": p.description, "min_eps_kb": p.min_eps_kb}
+                {
+                    "id": p.id,
+                    "name": p.name,
+                    "description": p.description,
+                    "min_eps_kb": p.min_eps_kb,
+                    "resolutions": {r: [wh[0], wh[1]] for r, wh in p.resolutions.items()},
+                }
                 for p in AGENCY_PROFILES.values()
             ],
             "ratios": list(ASPECT_RATIOS),
@@ -239,6 +341,10 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
 
     @app.post("/api/preview/generate")
     def api_preview_generate(payload: PreviewBatchPayload) -> Dict[str, object]:
+        """Instant lightweight planning of ALL N preview slots (10, 25, 50, 100, 250, or 500).
+
+        Thumbnails are rendered lazily per visible card via /api/preview/{key}/thumb so RAM stays tiny.
+        """
         reqs = _build_requests(
             count=payload.count,
             mode=payload.mode,
@@ -256,94 +362,124 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             presentation_mode=payload.presentation_mode,
             text_mode=payload.text_mode,
         )
-        cards: List[Dict[str, object]] = []
         seq = registry.next_sequence_number()
-        with gallery_lock:
-            gallery_cache.clear()
+        cards: List[Dict[str, object]] = []
+        with slot_lock:
+            slot_table.clear()
+            _clear_thumb_cache()
             for idx, r in enumerate(reqs):
-                d = generate_unique_design(r, registry=registry, seq_num=seq + idx)
-                key = uuid.uuid4().hex[:12]
-                gallery_cache[key] = d
-                cards.append(_serialize_card(key, d))
-        return {"items": cards}
+                slot = _make_slot(r, seq_num=seq + idx)
+                slot_table[slot.key] = slot
+                cards.append(_serialize_slot(slot))
+        return {"total": len(cards), "items": cards}
+
+    @app.get("/api/preview/{key}/thumb")
+    def api_preview_thumb(key: str) -> Response:
+        """Lazy on-demand lightweight thumbnail renderer (280px max side) with instant memory release."""
+        cache_file = PREVIEW_CACHE_DIR / f"{key}.png"
+        if cache_file.exists():
+            return Response(
+                content=cache_file.read_bytes(),
+                media_type="image/png",
+                headers={"Cache-Control": "public, max-age=3600"},
+            )
+        with render_sem:
+            if cache_file.exists():
+                return Response(content=cache_file.read_bytes(), media_type="image/png")
+            _slot, d = _materialize_slot(key)
+            png_bytes = render_thumbnail_png_bytes(d.doc, max_side=280)
+            del d
+            gc.collect()
+            try:
+                cache_file.write_bytes(png_bytes)
+            except Exception:
+                pass
+            return Response(
+                content=png_bytes,
+                media_type="image/png",
+                headers={"Cache-Control": "public, max-age=3600"},
+            )
 
     @app.get("/api/preview/{key}/svg")
     def api_preview_svg(key: str) -> Response:
-        with gallery_lock:
-            d = gallery_cache.get(key)
-        if not d:
-            raise HTTPException(status_code=404, detail="Desain tidak ditemukan di galeri")
-        return Response(content=d.svg_string, media_type="image/svg+xml")
+        _slot, d = _materialize_slot(key)
+        svg_s = d.svg_string
+        del d
+        gc.collect()
+        return Response(content=svg_s, media_type="image/svg+xml")
 
     @app.get("/api/preview/{key}/seamless")
     def api_preview_seamless(key: str, repeat: int = 2) -> Response:
         repeat = 3 if repeat >= 3 else 2
-        with gallery_lock:
-            d = gallery_cache.get(key)
-        if not d:
-            raise HTTPException(status_code=404, detail="Desain tidak ditemukan di galeri")
-        png = render_seamless_grid_png(d.doc, repeat=repeat, tile_px=260 if repeat == 2 else 200)
+        _slot, d = _materialize_slot(key)
+        png = render_seamless_grid_png(d.doc, repeat=repeat, tile_px=240 if repeat == 2 else 180)
+        del d
+        gc.collect()
         return Response(content=png, media_type="image/png")
 
     @app.post("/api/preview/{key}/ban_replace")
     def api_ban_and_replace(key: str) -> Dict[str, object]:
-        """Permanently lock design as BANNED in SQLite and auto-generate a fresh unique replacement."""
-        with gallery_lock:
-            old = gallery_cache.pop(key, None)
-        if not old:
-            raise HTTPException(status_code=404, detail="Desain tidak ditemukan")
+        """Permanently lock design as BANNED in SQLite and auto-generate a fresh unique replacement slot."""
+        old_slot, old_design = _materialize_slot(key)
+        with slot_lock:
+            slot_table.pop(key, None)
+        (PREVIEW_CACHE_DIR / f"{key}.png").unlink(missing_ok=True)
 
         registry.record_design(
-            design_id=old.design_id,
+            design_id=old_design.design_id,
             status="BANNED",
-            structure_key=old.structure_key,
-            dhashes=old.dhashes,
-            pillar=old.pillar,
-            category=old.category,
-            sub_concept=old.sub_concept,
-            style_engine=old.style_engine,
-            palette_name=old.palette.name,
-            seed=old.seed,
-            ratio=old.ratio,
-            fusion_pair=old.fusion_pair,
-            drop_layout=old.drop_layout,
-            presentation_mode=old.request.presentation_mode,
-            text_mode=old.request.text_mode,
-            agency_profile=old.request.agency_profile,
-            filename_base=old.filename_base,
+            structure_key=old_design.structure_key,
+            dhashes=old_design.dhashes,
+            pillar=old_design.pillar,
+            category=old_design.category,
+            sub_concept=old_design.sub_concept,
+            style_engine=old_design.style_engine,
+            palette_name=old_design.palette.name,
+            seed=old_design.seed,
+            ratio=old_design.ratio,
+            fusion_pair=old_design.fusion_pair,
+            drop_layout=old_design.drop_layout,
+            presentation_mode=old_design.request.presentation_mode,
+            text_mode=old_design.request.text_mode,
+            agency_profile=old_design.request.agency_profile,
+            filename_base=old_design.filename_base,
         )
+        del old_design
+        gc.collect()
 
-        # Auto-replace with same category/concept parameters but guaranteed fresh seed
+        new_seed = random.SystemRandom().randint(100000, 99999999)
+        new_pal = get_palette(name=None, family=old_slot.request.palette_family, rng=random.Random(new_seed))
         new_req = DesignRequest(
-            concept_id=old.request.concept_id,
-            fusion_id=old.request.fusion_id,
-            style_engine=old.request.style_engine,
-            palette_name=None,
-            palette_family=old.request.palette_family,
-            ratio=old.request.ratio,
-            agency_profile=old.request.agency_profile,
-            presentation_mode=old.request.presentation_mode,
-            text_mode=old.request.text_mode,
-            drop_layout=old.request.drop_layout,
-            gradient_mode=old.request.gradient_mode,
+            concept_id=old_slot.request.concept_id,
+            fusion_id=old_slot.request.fusion_id,
+            style_engine=old_slot.request.style_engine,
+            palette_name=new_pal.name,
+            palette_family=old_slot.request.palette_family,
+            ratio=old_slot.request.ratio,
+            agency_profile=old_slot.request.agency_profile,
+            presentation_mode=old_slot.request.presentation_mode,
+            text_mode=old_slot.request.text_mode,
+            drop_layout=old_slot.request.drop_layout,
+            gradient_mode=old_slot.request.gradient_mode,
+            seed=new_seed,
             harmonic_variant=True,
         )
-        seq = registry.next_sequence_number() + len(gallery_cache) + 1
-        replacement = generate_unique_design(new_req, registry=registry, seq_num=seq)
-        new_key = uuid.uuid4().hex[:12]
-        with gallery_lock:
-            gallery_cache[new_key] = replacement
-        return {"banned_id": old.design_id, "replacement": _serialize_card(new_key, replacement)}
+        seq = registry.next_sequence_number() + len(slot_table) + 1
+        new_slot = _make_slot(new_req, seq_num=seq)
+        with slot_lock:
+            slot_table[new_slot.key] = new_slot
+        return {"banned_id": old_slot.design_id, "replacement": _serialize_slot(new_slot)}
 
     @app.post("/api/preview/{key}/open_inkscape")
     def api_open_in_inkscape(key: str) -> Dict[str, object]:
-        """Save SVG cleanly and launch Inkscape directly without freezing Studio."""
-        with gallery_lock:
-            d = gallery_cache.get(key)
-        if not d:
-            raise HTTPException(status_code=404, detail="Desain tidak ditemukan")
+        """Save exact agency-sized SVG cleanly and launch Inkscape directly without freezing Studio."""
+        slot, d = _materialize_slot(key)
         svg_path = PREVIEW_TMP_DIR / f"{d.filename_base}.svg"
         save_svg(d.doc, str(svg_path), include_inkscape_ns=True)
+        w_px, h_px = int(round(d.doc.width)), int(round(d.doc.height))
+        del d
+        gc.collect()
+
         inkscape_bin = shutil.which("inkscape") or (
             r"C:\Program Files\Inkscape\bin\inkscape.exe"
             if os.name == "nt" and Path(r"C:\Program Files\Inkscape\bin\inkscape.exe").exists()
@@ -353,13 +489,13 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             return {
                 "launched": False,
                 "svg_path": str(svg_path),
-                "message": f"SVG disimpan di {svg_path}. Binary Inkscape tidak terdeteksi di PATH — silakan buka file SVG tersebut di Inkscape.",
+                "message": f"SVG ({w_px}×{h_px} px — {slot.agency_profile}) disimpan di {svg_path}. Silakan buka di Inkscape.",
             }
         subprocess.Popen([inkscape_bin, str(svg_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {
             "launched": True,
             "svg_path": str(svg_path),
-            "message": f"Berhasil membuka {svg_path.name} di Inkscape!",
+            "message": f"Membuka {svg_path.name} ({w_px}×{h_px} px sesuai {slot.agency_profile}) di Inkscape!",
         }
 
     @app.post("/api/batch/start")
@@ -369,10 +505,13 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
 
         items: List[DesignRequest] = []
         if payload.use_gallery_items and payload.gallery_keys:
-            with gallery_lock:
+            with slot_lock:
                 for k in payload.gallery_keys:
-                    if k in gallery_cache:
-                        items.append(gallery_cache[k].request)
+                    if k in slot_table:
+                        req_copy = slot_table[k].request
+                        req_copy.gradient_mode = payload.gradient_mode
+                        req_copy.expand_strokes = payload.expand_strokes
+                        items.append(req_copy)
         if not items:
             items = _build_requests(
                 count=payload.batch_size,
@@ -453,7 +592,6 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
 
     @app.post("/api/registry/recover")
     def api_registry_recover(payload: RecoverIdPayload) -> Dict[str, object]:
-        """Separate manual 'Pulihkan dari Arsip ID' recovery endpoint (does not allow duplicate normal generation)."""
         rec = registry.get_design_by_id(payload.design_id.strip())
         if not rec:
             raise HTTPException(status_code=404, detail=f"Arsip ID '{payload.design_id}' tidak ditemukan di database SQLite.")
@@ -492,7 +630,6 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
 
     @app.post("/api/selftest/run")
     def api_run_selftest() -> Dict[str, object]:
-        """Run automated self-test suite directly from the Studio UI."""
         script = PROJECT_ROOT / "tests" / "run_selftest.py"
         if not script.exists():
             raise HTTPException(status_code=404, detail="tests/run_selftest.py tidak ditemukan")
@@ -500,7 +637,7 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             [sys.executable, str(script), "--json"],
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=240,
             cwd=str(PROJECT_ROOT),
         )
         try:
