@@ -20,7 +20,7 @@ import subprocess
 import sys
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -443,6 +443,13 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             text_mode=old_design.request.text_mode,
             agency_profile=old_design.request.agency_profile,
             filename_base=old_design.filename_base,
+            params={
+                "concept_id": old_design.request.concept_id,
+                "fusion_id": old_design.request.fusion_id,
+                "slide_role": old_design.request.slide_role,
+                "gradient_mode": old_design.request.gradient_mode,
+                "harmonic_variant": old_design.request.harmonic_variant,
+            },
         )
         del old_design
         gc.collect()
@@ -464,9 +471,10 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             seed=new_seed,
             harmonic_variant=True,
         )
-        seq = registry.next_sequence_number() + len(slot_table) + 1
-        new_slot = _make_slot(new_req, seq_num=seq)
         with slot_lock:
+            max_slot_seq = max((s.seq_num for s in slot_table.values()), default=0)
+            seq = max(registry.next_sequence_number(), max_slot_seq + 1)
+            new_slot = _make_slot(new_req, seq_num=seq)
             slot_table[new_slot.key] = new_slot
         return {"banned_id": old_slot.design_id, "replacement": _serialize_slot(new_slot)}
 
@@ -508,9 +516,11 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             with slot_lock:
                 for k in payload.gallery_keys:
                     if k in slot_table:
-                        req_copy = slot_table[k].request
-                        req_copy.gradient_mode = payload.gradient_mode
-                        req_copy.expand_strokes = payload.expand_strokes
+                        req_copy = replace(
+                            slot_table[k].request,
+                            gradient_mode=payload.gradient_mode,
+                            expand_strokes=payload.expand_strokes,
+                        )
                         items.append(req_copy)
         if not items:
             items = _build_requests(
@@ -552,6 +562,16 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
     @app.get("/api/batch/status")
     def api_batch_status() -> Dict[str, object]:
         return dict(batch_runner.state)
+
+    @app.get("/api/batch/download_zip")
+    def api_batch_download_zip() -> FileResponse:
+        zip_path_str = str(batch_runner.state.get("zip_file") or "")
+        if not zip_path_str:
+            raise HTTPException(status_code=404, detail="Belum ada file ZIP batch yang selesai dibuat.")
+        zp = Path(zip_path_str)
+        if not zp.exists():
+            raise HTTPException(status_code=404, detail="File ZIP batch tidak ditemukan di disk.")
+        return FileResponse(path=str(zp), filename=zp.name, media_type="application/zip")
 
     @app.post("/api/batch/pause")
     def api_batch_pause() -> Dict[str, object]:
@@ -608,6 +628,7 @@ def create_app(db_path: Optional[Path] = None, output_root: Optional[Path] = Non
             text_mode=str(rec["text_mode"]),
             drop_layout=str(rec["drop_layout"]),
             gradient_mode=str(params.get("gradient_mode", "level3")),
+            harmonic_variant=bool(params.get("harmonic_variant", False)),
             seed=int(rec["seed"]),
         )
         design = generate_single_design(req, seq_num=1, explicit_design_id=str(rec["design_id"]))

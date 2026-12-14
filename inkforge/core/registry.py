@@ -5,6 +5,8 @@ Guarantees:
 - Color-blind canonical structure_key lock (rejects recolor-only variations automatically)
 - 64-bit Perceptual dHash across 5 symmetries (normal, flip_h, flip_v, rot180, transpose_90)
   plus light/dark inversion check (10 hashes compared against all locked designs)
+- Collision-free monotonic IF-XXXXXX sequence allocation (MAX-based, immune to BANNED gaps)
+- Explicit connection closing on every operation (zero file-descriptor leak across 500-item batches)
 - Manual "Pulihkan dari Arsip ID" deterministic lookup
 - Automatic JSON batch backups + Import / Export / SQLite Integrity Check
 """
@@ -14,9 +16,10 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .exporter_jpg import hamming_distance_64
 
@@ -40,8 +43,22 @@ class DesignRegistry:
         conn.execute("PRAGMA synchronous=NORMAL;")
         return conn
 
+    @contextmanager
+    def _session(self) -> Iterator[sqlite3.Connection]:
+        """Thread-safe SQLite session that always commits/rolls back and explicitly closes conn."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                yield conn
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
+
     def _init_db(self) -> None:
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS designs (
@@ -85,9 +102,13 @@ class DesignRegistry:
             )
 
     def next_sequence_number(self) -> int:
-        with self._lock, self._connect() as conn:
-            row = conn.execute("SELECT COUNT(*) AS cnt FROM designs").fetchone()
-            return int(row["cnt"]) + 1
+        """Return strictly monotonic MAX(IF-number) + 1 so BANNED/sparse IDs never cause collisions."""
+        with self._session() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(MAX(CAST(SUBSTR(design_id, 4) AS INTEGER)), 0) + 1 AS nxt "
+                "FROM designs WHERE design_id LIKE 'IF-%'"
+            ).fetchone()
+            return int(row["nxt"]) if row and row["nxt"] is not None else 1
 
     def check_duplicate(
         self,
@@ -101,7 +122,7 @@ class DesignRegistry:
         2. Matching color-blind structure_key (recolor rejection)
         3. Any 5-symmetry or light/dark inverted dHash within Hamming threshold
         """
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             if design_id:
                 r = conn.execute("SELECT status FROM designs WHERE design_id = ?", (design_id,)).fetchone()
                 if r:
@@ -154,7 +175,7 @@ class DesignRegistry:
         now = datetime.now(timezone.utc).isoformat()
         dhash_norm = f"{dhashes.get('normal', 0):016x}"
         dhash_sym = json.dumps({k: f"{v:016x}" for k, v in dhashes.items()})
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO designs (
@@ -175,7 +196,7 @@ class DesignRegistry:
 
     def get_design_by_id(self, design_id: str) -> Optional[Dict[str, object]]:
         """Lookup archived design for manual 'Pulihkan dari Arsip ID' recovery."""
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute("SELECT * FROM designs WHERE design_id = ?", (design_id,)).fetchone()
             if not row:
                 return None
@@ -184,7 +205,7 @@ class DesignRegistry:
             return d
 
     def get_stats(self) -> Dict[str, object]:
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             total = conn.execute("SELECT COUNT(*) FROM designs").fetchone()[0]
             exported = conn.execute("SELECT COUNT(*) FROM designs WHERE status='EXPORTED'").fetchone()[0]
             banned = conn.execute("SELECT COUNT(*) FROM designs WHERE status='BANNED'").fetchone()[0]
@@ -207,13 +228,13 @@ class DesignRegistry:
         }
 
     def verify_integrity(self) -> Tuple[bool, str]:
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             res = conn.execute("PRAGMA integrity_check;").fetchone()
             ok = bool(res and res[0] == "ok")
             return ok, str(res[0] if res else "unknown")
 
     def export_backup_json(self, output_path: str | Path) -> int:
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             designs = [dict(r) for r in conn.execute("SELECT * FROM designs ORDER BY created_at ASC").fetchall()]
             batches = [dict(r) for r in conn.execute("SELECT * FROM batches ORDER BY created_at ASC").fetchall()]
         payload = {
@@ -234,7 +255,7 @@ class DesignRegistry:
             payload = json.loads(Path(json_path_or_data).read_text(encoding="utf-8"))
         designs = payload.get("designs", [])
         imported = 0
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             for d in designs:
                 conn.execute(
                     """
@@ -270,7 +291,7 @@ class DesignRegistry:
         checkpoint: Dict[str, object],
     ) -> None:
         now = datetime.now(timezone.utc).isoformat()
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO batches (
@@ -285,7 +306,7 @@ class DesignRegistry:
             )
 
     def get_batch_checkpoint(self, batch_id: str) -> Optional[Dict[str, object]]:
-        with self._lock, self._connect() as conn:
+        with self._session() as conn:
             row = conn.execute("SELECT * FROM batches WHERE batch_id = ?", (batch_id,)).fetchone()
             if not row:
                 return None
@@ -314,7 +335,6 @@ def plan_round_robin_items(
     out: List[str] = []
     counts: Dict[str, int] = {cid: 0 for cid in shuffled}
     idx = 0
-    # First pass respecting strict max_per_concept cap
     while len(out) < count:
         progress = False
         for cid in shuffled:
@@ -325,7 +345,6 @@ def plan_round_robin_items(
                 counts[cid] += 1
                 progress = True
         if not progress:
-            # Only relax cap if user explicitly chose a small pool for a huge batch
             max_per_concept += 1
         idx += 1
         if idx > count + 50:

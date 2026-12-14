@@ -281,31 +281,58 @@ def generate_unique_design(
 def generate_presentation_slide_set(
     req: DesignRequest,
     start_seq: int,
+    registry: Optional[DesignRegistry] = None,
+    max_attempts: int = 16,
 ) -> List[GeneratedDesign]:
-    """Generate a coordinated 4-slide presentation set: Cover, Content, Section_Divider, Closing."""
+    """Generate a coordinated 4-slide presentation set: Cover, Content, Section_Divider, Closing.
+
+    When registry is provided, verifies every slide against duplicate/ID conflicts before returning.
+    """
     base_seed = req.seed if req.seed is not None else random.SystemRandom().randint(100000, 99999999)
     rng = random.Random(base_seed)
     shared_palette = get_palette(name=req.palette_name, family=req.palette_family, rng=rng)
     roles = ("Cover", "Content", "Section_Divider", "Closing")
     slides: List[GeneratedDesign] = []
+    seq = start_seq
+    if registry is not None:
+        seq = max(seq, registry.next_sequence_number())
+
     for idx, role in enumerate(roles):
-        sreq = DesignRequest(
-            concept_id=req.concept_id,
-            fusion_id=req.fusion_id,
-            style_engine=req.style_engine,
-            palette_name=shared_palette.name,
-            palette_family=shared_palette.family,
-            ratio=req.ratio,
-            agency_profile=req.agency_profile,
-            presentation_mode=True,
-            slide_role=role,
-            text_mode=req.text_mode,
-            drop_layout=req.drop_layout,
-            gradient_mode=req.gradient_mode,
-            expand_strokes=req.expand_strokes,
-            seed=base_seed + idx * 31,
-        )
-        slides.append(generate_single_design(sreq, seq_num=start_seq + idx))
+        chosen: Optional[GeneratedDesign] = None
+        last_reason = ""
+        for attempt in range(max_attempts):
+            sreq = DesignRequest(
+                concept_id=req.concept_id,
+                fusion_id=req.fusion_id,
+                style_engine=req.style_engine,
+                palette_name=shared_palette.name,
+                palette_family=shared_palette.family,
+                ratio=req.ratio,
+                agency_profile=req.agency_profile,
+                presentation_mode=True,
+                slide_role=role,
+                text_mode=req.text_mode,
+                drop_layout=req.drop_layout,
+                gradient_mode=req.gradient_mode,
+                expand_strokes=req.expand_strokes,
+                seed=base_seed + idx * 31 + attempt * 7919,
+                harmonic_variant=req.harmonic_variant,
+            )
+            cand = generate_single_design(sreq, seq_num=seq)
+            if registry is None:
+                chosen = cand
+                break
+            is_dup, reason = registry.check_duplicate(cand.structure_key, cand.dhashes, design_id=cand.design_id)
+            if not is_dup:
+                chosen = cand
+                break
+            last_reason = reason
+            if "ID " in reason:
+                seq = max(seq + 1, registry.next_sequence_number())
+        if chosen is None:
+            raise RuntimeError(f"Gagal menghasilkan slide unik ({role}) setelah {max_attempts} percobaan: {last_reason}")
+        slides.append(chosen)
+        seq += 1
     return slides
 
 
@@ -519,13 +546,14 @@ class StreamingBatchRunner:
                 break
             self.state["status"] = "running"
 
+            item_seq = max(seq_cursor, self.registry.next_sequence_number())
+            seq_cursor = item_seq + (4 if is_slide_set else 1)
+
             try:
                 if is_slide_set:
-                    designs = generate_presentation_slide_set(req, start_seq=seq_cursor)
-                    seq_cursor += len(designs)
+                    designs = generate_presentation_slide_set(req, start_seq=item_seq, registry=self.registry)
                 else:
-                    designs = [generate_unique_design(req, self.registry, seq_num=seq_cursor)]
-                    seq_cursor += 1
+                    designs = [generate_unique_design(req, self.registry, seq_num=item_seq)]
 
                 for design in designs:
                     self.state["current_item"] = design.filename_base
@@ -566,6 +594,7 @@ class StreamingBatchRunner:
                             "fusion_id": design.request.fusion_id,
                             "slide_role": design.request.slide_role,
                             "gradient_mode": gradient_mode,
+                            "harmonic_variant": design.request.harmonic_variant,
                         },
                     )
 
@@ -592,6 +621,8 @@ class StreamingBatchRunner:
                 cast_errs = self.state["errors"]
                 if isinstance(cast_errs, list):
                     cast_errs.append(str(exc))
+                # Guarantee next iteration uses a collision-free sequence number
+                seq_cursor = max(seq_cursor, self.registry.next_sequence_number())
 
         # Auto-create SQLite registry backup JSON in output directory after batch completion
         backup_path = batch_dir / f"registry_backup_{bid}.json"

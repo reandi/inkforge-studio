@@ -319,6 +319,7 @@
         body: JSON.stringify(payload),
       });
       $("batch-bar").classList.remove("hidden");
+      $("btn-download-zip").classList.add("hidden");
       startPollingBatch();
       showToast("Ekspor batch streaming 1-per-1 dimulai!");
     } catch (err) {
@@ -337,9 +338,15 @@
         $("batch-sub").textContent = `${st.completed} / ${st.total} selesai (${st.failed} gagal) • ${st.current_item || ""}`;
         $("btn-pause").classList.toggle("hidden", st.status !== "running");
         $("btn-resume").classList.toggle("hidden", st.status !== "paused");
+        const hasZip = Boolean(st.zip_file && st.status === "completed");
+        const dlBtn = $("btn-download-zip");
+        dlBtn.classList.toggle("hidden", !hasZip);
+        if (hasZip) {
+          dlBtn.href = `/api/batch/download_zip?t=${Date.now()}`;
+        }
         if (st.status === "completed" || st.status === "canceled") {
           clearInterval(pollTimer);
-          showToast(`Batch selesai! Output di: ${st.output_dir}`, 6000);
+          showToast(hasZip ? `Batch selesai! Klik "Unduh File ZIP" atau cek ${st.output_dir}` : `Batch selesai! Output di: ${st.output_dir}`, 6000);
           refreshRegistryStats();
         }
       } catch (_) {}

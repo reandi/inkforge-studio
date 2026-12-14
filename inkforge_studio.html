@@ -161,17 +161,28 @@ body.show-cs .csbox{display:block}
 
     <div class="sec">
       <h3>4. Ukuran Batch (= Jumlah Pratinjau)</h3>
-      <label class="field">
-        <span>Jumlah Desain (10 – 500, Lazy Ringan)</span>
-        <select id="sel-batch">
-          <option value="10" selected>10 Desain</option>
-          <option value="25">25 Desain</option>
-          <option value="50">50 Desain</option>
-          <option value="100">100 Desain</option>
-          <option value="250">250 Desain</option>
-          <option value="500">500 Desain</option>
-        </select>
-      </label>
+      <div class="two">
+        <label class="field">
+          <span>Jumlah Desain (10 – 500)</span>
+          <select id="sel-batch">
+            <option value="10" selected>10 Desain</option>
+            <option value="25">25 Desain</option>
+            <option value="50">50 Desain</option>
+            <option value="100">100 Desain</option>
+            <option value="250">250 Desain</option>
+            <option value="500">500 Desain</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Pecah ZIP Otomatis</span>
+          <select id="sel-chunksize">
+            <option value="25" selected>25 / ZIP (Aman RAM)</option>
+            <option value="50">50 / ZIP</option>
+            <option value="100">100 / ZIP</option>
+            <option value="500">500 / ZIP (Gabung)</option>
+          </select>
+        </label>
+      </div>
       <div class="fmts">
         <label><input type="checkbox" id="f-svg" checked /> SVG</label>
         <label><input type="checkbox" id="f-eps" checked /> EPS</label>
@@ -186,9 +197,12 @@ body.show-cs .csbox{display:block}
 
   <section class="workspace">
     <div id="prog-bar" class="prog-bar hidden">
-      <div style="display:flex;justify-content:space-between;font-size:12.5px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px">
         <strong id="prog-title">Mengekspor Batch ke ZIP...</strong>
-        <span id="prog-sub">0 / 0</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="prog-sub">0 / 0</span>
+          <button id="btn-cancel-zip" class="btn btn-sm btn-danger">Batal</button>
+        </div>
       </div>
       <div class="track"><div id="prog-fill" class="fill"></div></div>
     </div>
@@ -295,6 +309,41 @@ body.show-cs .csbox{display:block}
   function rgbToHex(r,g,b){return"#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("").toUpperCase()}
   function blend(fg,bg,a){const[fr,fgc,fb]=hexToRgb(fg),[br,bgc,bb]=hexToRgb(bg);return rgbToHex(fr*a+br*(1-a),fgc*a+bgc*(1-a),fb*a+bb*(1-a))}
 
+  function clipPolygonSH(polygon, xmin, ymin, xmax, ymax) {
+    if (!polygon || polygon.length < 3) return [];
+    const clipEdge = (pts, insideFn, intersectFn) => {
+      if (!pts.length) return [];
+      const out = [];
+      let s = pts[pts.length - 1];
+      let sIn = insideFn(s);
+      for (let i = 0; i < pts.length; i++) {
+        const e = pts[i];
+        const eIn = insideFn(e);
+        if (eIn) {
+          if (!sIn) out.push(intersectFn(s, e));
+          out.push(e);
+        } else if (sIn) {
+          out.push(intersectFn(s, e));
+        }
+        s = e; sIn = eIn;
+      }
+      return out;
+    };
+    const ix = (a, b, xE) => { const dx = b[0] - a[0]; if (Math.abs(dx) < 1e-12) return [xE, a[1]]; const t = (xE - a[0]) / dx; return [xE, a[1] + t * (b[1] - a[1])]; };
+    const iy = (a, b, yE) => { const dy = b[1] - a[1]; if (Math.abs(dy) < 1e-12) return [a[0], yE]; const t = (yE - a[1]) / dy; return [a[0] + t * (b[0] - a[0]), yE]; };
+    let pts = polygon;
+    pts = clipEdge(pts, p => p[0] >= xmin, (a, b) => ix(a, b, xmin));
+    pts = clipEdge(pts, p => p[0] <= xmax, (a, b) => ix(a, b, xmax));
+    pts = clipEdge(pts, p => p[1] >= ymin, (a, b) => iy(a, b, ymin));
+    pts = clipEdge(pts, p => p[1] <= ymax, (a, b) => iy(a, b, ymax));
+    const cleaned = [];
+    for (const p of pts) {
+      if (!cleaned.length || Math.hypot(p[0] - cleaned[cleaned.length - 1][0], p[1] - cleaned[cleaned.length - 1][1]) > 1e-4) cleaned.push(p);
+    }
+    if (cleaned.length >= 2 && Math.hypot(cleaned[0][0] - cleaned[cleaned.length - 1][0], cleaned[0][1] - cleaned[cleaned.length - 1][1]) <= 1e-4) cleaned.pop();
+    return cleaned.length >= 3 ? cleaned : [];
+  }
+
   // Lightweight Scene Graph -> emits BOTH 1:1 Inkscape SVG & EPSF-3.0 PostScript!
   class Scene {
     constructor(w, h) {
@@ -319,11 +368,22 @@ body.show-cs .csbox{display:block}
     }
     scaleTo(tw, th) {
       const sx = tw / this.w, sy = th / this.h, sa = 0.5*(sx+sy);
-      for (const l of Object.values(this.layers)) {
+      for (const [lname, l] of Object.entries(this.layers)) {
+        const kept = [];
         for (const el of l) {
-          el.pts = el.pts.map(([x,y]) => [Math.max(0,Math.min(tw, x*sx)), Math.max(0,Math.min(th, y*sy))]);
+          const scaledPts = el.pts.map(([x,y]) => [x * sx, y * sy]);
+          if (el.type === "poly") {
+            const clipped = clipPolygonSH(scaledPts, 0, 0, tw, th);
+            if (clipped.length < 3) continue;
+            el.pts = clipped;
+          } else {
+            el.pts = scaledPts.map(([x,y]) => [Math.max(0, Math.min(tw, x)), Math.max(0, Math.min(th, y))]);
+            if (el.pts.length < 2) continue;
+          }
           if (el.sw > 0) el.sw *= sa;
+          kept.push(el);
         }
+        this.layers[lname] = kept;
       }
       this.w = tw; this.h = th;
     }
@@ -442,7 +502,7 @@ body.show-cs .csbox{display:block}
           const u = s/36;
           pts.push([u*W, H*(0.2+0.6*t) + H*0.18*Math.sin(u*Math.PI*2*f1 + ph + t*2.4)*Math.sin(u*Math.PI)]);
         }
-        sc.addLine(pts, blend(pal.primary, pal.accent, t), 1.4+2*Math.sin(t*Math.PI), false);
+        sc.addLine(pts, blend(pal.prim, pal.acc, t), 1.4+2*Math.sin(t*Math.PI), false);
       }
     } else if (cid === "papercut") {
       const layers = 7, ph = rng()*6.28;
@@ -450,7 +510,7 @@ body.show-cs .csbox{display:block}
         const t = (i+1)/(layers+1), y0 = H*(0.16+0.74*t), pts=[[0,H],[0,y0]];
         for (let s=0;s<=28;s++) { const u=s/28; pts.push([u*W, y0 + H*0.07*Math.sin(u*6.28*(1.2+i*0.18)+ph+i)]); }
         pts.push([W,H]);
-        const col = i===layers-1 ? pal.accent : blend(pal.primary, pal.bg, 0.22+0.72*t);
+        const col = i===layers-1 ? pal.acc : blend(pal.prim, pal.bg, 0.22+0.72*t);
         sc.addPoly(pts.map(([x,y])=>[x+6,y-7]), blend(pal.ink, pal.bg, 0.35), null, 0);
         sc.addPoly(pts, col, null, 0);
       }
@@ -458,7 +518,7 @@ body.show-cs .csbox{display:block}
       const cols=7, rows=5, cw=W/cols, ch=H/rows, g=[];
       for(let r=0;r<=rows;r++){const row=[];for(let c=0;c<=cols;c++){row.push([c*cw+(c>0&&c<cols?(rng()-.5)*cw*.6:0), r*ch+(r>0&&r<rows?(rng()-.5)*ch*.6:0)])}g.push(row)}
       for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
-        const col1=blend(pal.primary,pal.surf,(r+c)/(rows+cols)*0.7+0.25);
+        const col1=blend(pal.prim,pal.surf,(r+c)/(rows+cols)*0.7+0.25);
         const col2=blend(pal.sec,pal.acc,(r*2+c)%5===0?0.65:0.15);
         sc.addPoly([g[r][c],g[r][c+1],g[r+1][c+1]], col1, pal.bg, 1.2);
         sc.addPoly([g[r][c],g[r+1][c+1],g[r+1][c]], col2, pal.bg, 1.2);
@@ -718,8 +778,9 @@ body.show-cs .csbox{display:block}
         ctx.drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
         cv.toBlob(b => {
+          cv.width = 0; cv.height = 0;
           if (!b) return reject(new Error("Canvas toBlob failed"));
-          b.arrayBuffer().then(ab => resolve(new Uint8Array(ab)));
+          b.arrayBuffer().then(ab => resolve(new Uint8Array(ab)), reject);
         }, "image/jpeg", 0.94);
       };
       img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
@@ -740,6 +801,8 @@ body.show-cs .csbox{display:block}
   let slots = [];
   let activeSlot = null;
   let observer = null;
+  let isExporting = false;
+  let cancelExport = false;
   const $ = id => document.getElementById(id);
 
   function saveLocks() {
@@ -906,42 +969,87 @@ body.show-cs .csbox{display:block}
   }
 
   async function exportBatchZip() {
+    if (isExporting) return toast("Ekspor ZIP sedang berjalan, mohon tunggu atau klik Batal.");
     if (!slots.length) planGallery();
     const wantSvg = $("f-svg").checked, wantEps = $("f-eps").checked, wantJpg = $("f-jpg").checked;
     if (!wantSvg && !wantEps && !wantJpg) return toast("Centang minimal satu format (SVG / EPS / JPG).");
+
+    isExporting = true;
+    cancelExport = false;
+    const expBtn = $("btn-export-zip");
+    expBtn.disabled = true;
+
     const bar = $("prog-bar"), fill = $("prog-fill"), sub = $("prog-sub"), title = $("prog-title");
     bar.classList.remove("hidden");
-    const entries = [];
-    const csvRows = ["design_id,filename_base,concept,style,palette,agency_profile,width_px,height_px,megapixels,ratio,is_seamless"];
+
+    const chunkSize = Math.max(1, parseInt($("sel-chunksize").value, 10) || 25);
+    const totalParts = Math.ceil(slots.length / chunkSize);
     const ts = new Date().toISOString().replace(/[:.]/g,"-").slice(0,19);
     const enc = new TextEncoder();
+    const csvHeader = "design_id,filename_base,concept,style,palette,agency_profile,width_px,height_px,megapixels,ratio,is_seamless";
 
-    for (let i=0; i<slots.length; i++) {
-      const s = slots[i];
-      title.textContent = `Memproses ${s.filename} (${s.wPx}×${s.hPx} px)...`;
-      sub.textContent = `${i+1} / ${slots.length}`;
-      fill.style.width = `${Math.round(((i+1)/slots.length)*100)}%`;
+    let completed = 0, failed = 0, partsDownloaded = 0;
+    try {
+      for (let partIdx = 0; partIdx < totalParts; partIdx++) {
+        if (cancelExport) break;
+        const start = partIdx * chunkSize;
+        const end = Math.min(slots.length, start + chunkSize);
+        let entries = [];
+        let csvRows = [csvHeader];
 
-      const sc = buildScene(s);
-      const svgStr = sc.toSVG(true);
-      if (wantSvg) entries.push({name: `${s.filename}.svg`, data: enc.encode(svgStr)});
-      if (wantEps) entries.push({name: `${s.filename}.eps`, data: enc.encode(sc.toEPS(s.concept.name))});
-      if (wantJpg) {
-        const jpgBytes = await svgToJpgBytes(svgStr, s.wPx, s.hPx);
-        entries.push({name: `${s.filename}.jpg`, data: jpgBytes});
+        for (let i = start; i < end; i++) {
+          if (cancelExport) break;
+          const s = slots[i];
+          const partTag = totalParts > 1 ? ` [Part ${partIdx + 1}/${totalParts}]` : "";
+          title.textContent = `Memproses ${s.filename} (${s.wPx}×${s.hPx} px)${partTag}...`;
+          sub.textContent = `${i + 1} / ${slots.length} (${failed} gagal)`;
+          fill.style.width = `${Math.round(((i + 1) / slots.length) * 100)}%`;
+
+          try {
+            const sc = buildScene(s);
+            const svgStr = sc.toSVG(true);
+            if (wantSvg) entries.push({name: `${s.filename}.svg`, data: enc.encode(svgStr)});
+            if (wantEps) entries.push({name: `${s.filename}.eps`, data: enc.encode(sc.toEPS(s.concept.name))});
+            if (wantJpg) {
+              const jpgBytes = await svgToJpgBytes(svgStr, s.wPx, s.hPx);
+              entries.push({name: `${s.filename}.jpg`, data: jpgBytes});
+            }
+            locks.add(s.lockKey);
+            csvRows.push(`${s.uid},${s.filename},"${s.concept.name}",${s.style},"${s.pal.name}",${s.agency},${s.wPx},${s.hPx},${s.mp},${s.ratio},${s.concept.seamless}`);
+            completed++;
+          } catch (err) {
+            failed++;
+            console.error(`Gagal ekspor item ${s.filename}:`, err);
+          }
+          // Yield to browser UI thread every item so browser stays responsive even on 500 items!
+          await new Promise(r => setTimeout(r, 12));
+        }
+
+        if (entries.length > 0) {
+          saveLocks();
+          entries.push({name: "manifest.csv", data: enc.encode(csvRows.join("\n") + "\n")});
+          const suffix = totalParts > 1 ? `_part${String(partIdx + 1).padStart(2, "0")}` : "";
+          title.textContent = `Membungkus ZIP${suffix}...`;
+          const zipBlob = createZipBlob(entries);
+          triggerDownload(zipBlob, `inkforge_batch_${ts}${suffix}.zip`);
+          partsDownloaded++;
+          // Release chunk buffers immediately to prevent browser OOM on 500-item batches!
+          entries = [];
+          csvRows = [];
+          await new Promise(r => setTimeout(r, 120));
+        }
       }
-      locks.add(s.lockKey);
-      csvRows.push(`${s.uid},${s.filename},"${s.concept.name}",${s.style},"${s.pal.name}",${s.agency},${s.wPx},${s.hPx},${s.mp},${s.ratio},${s.concept.seamless}`);
-      // Yield to browser UI thread every item so browser stays responsive even on 100-500 items!
-      await new Promise(r => setTimeout(r, 12));
+
+      if (cancelExport) {
+        toast(`Ekspor dibatalkan (${completed} selesai, ${partsDownloaded} ZIP tersimpan).`);
+      } else {
+        toast(`Selesai! ${completed} desain (${failed} gagal) diunduh dalam ${partsDownloaded} file ZIP!`);
+      }
+    } finally {
+      isExporting = false;
+      expBtn.disabled = false;
+      setTimeout(() => bar.classList.add("hidden"), 2500);
     }
-    saveLocks();
-    entries.push({name: "manifest.csv", data: enc.encode(csvRows.join("\n") + "\n")});
-    title.textContent = "Membungkus file ZIP...";
-    const zipBlob = createZipBlob(entries);
-    triggerDownload(zipBlob, `inkforge_batch_${ts}.zip`);
-    toast(`Selesai! ${slots.length} desain berhasil diunduh dalam bentuk ZIP!`);
-    setTimeout(() => bar.classList.add("hidden"), 2500);
   }
 
   // INIT UI
@@ -961,6 +1069,7 @@ body.show-cs .csbox{display:block}
   $("sel-batch").addEventListener("change", syncPreviewBtn);
   $("btn-preview").addEventListener("click", planGallery);
   $("btn-export-zip").addEventListener("click", exportBatchZip);
+  $("btn-cancel-zip").addEventListener("click", () => { cancelExport = true; toast("Membatalkan ekspor setelah item saat ini..."); });
   $("chk-cs-overlay").addEventListener("change", e => document.body.classList.toggle("show-cs", e.target.checked));
   $("btn-theme").addEventListener("click", () => {
     const h = document.documentElement, n = h.getAttribute("data-theme")==="dark"?"light":"dark";

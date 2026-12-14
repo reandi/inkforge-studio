@@ -10,3 +10,4 @@ output/
 *.sqlite-shm
 *.zip
 *.tar.gz
+inkscape_extensions/inkforge_config.json

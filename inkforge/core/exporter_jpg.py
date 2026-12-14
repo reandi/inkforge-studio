@@ -114,13 +114,16 @@ def compute_doc_dhashes(doc: SceneDocument, svg_string: str | None = None) -> Di
 
 
 def render_seamless_grid_png(doc: SceneDocument, repeat: int = 2, tile_px: int = 260) -> bytes:
-    """Render a 2x2 or 3x3 seamless test preview PNG directly in memory."""
+    """Render a 2x2 or 3x3 seamless test preview PNG preserving the document's exact aspect ratio."""
     svg_s = export_svg_string(doc, include_inkscape_ns=False)
-    tile = render_svg_to_pil(svg_s, width=tile_px, height=tile_px)
-    canvas = Image.new("RGB", (tile_px * repeat, tile_px * repeat))
+    scale = tile_px / max(1.0, doc.width, doc.height)
+    tw = max(32, int(round(doc.width * scale)))
+    th = max(32, int(round(doc.height * scale)))
+    tile = render_svg_to_pil(svg_s, width=tw, height=th)
+    canvas = Image.new("RGB", (tw * repeat, th * repeat))
     for r in range(repeat):
         for c in range(repeat):
-            canvas.paste(tile, (c * tile_px, r * tile_px))
+            canvas.paste(tile, (c * tw, r * th))
     buf = io.BytesIO()
     canvas.save(buf, format="PNG")
     tile.close()
